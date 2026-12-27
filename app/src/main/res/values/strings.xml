@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">DirectDemocracy</string>
+    <string name="widget_eyebrow">DIRECTDEMOCRACY CANADA</string>
+    <string name="widget_headline">Today\'s Civic Act is ready in Parliament</string>
+    <string name="widget_cta">Tap to vote &amp; keep your streak →</string>
+    <string name="widget_description">Quick access to today\'s bill vote and civic streak.</string>
+</resources>

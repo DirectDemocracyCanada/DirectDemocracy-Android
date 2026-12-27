@@ -1,0 +1,28 @@
+# Gradle & Kotlin
+.gradle/
+.kotlin/
+build/
+**/build/
+*.apk
+*.aab
+!gradle/wrapper/gradle-wrapper.jar
+
+# Local configuration & secrets
+local.properties
+keystore.properties
+*.keystore
+*.jks
+google-services.json
+.env
+.env.*
+
+# IDE
+.idea/
+*.iml
+.cxx/
+captures/
+.navigation/
+
+# OS
+.DS_Store
+Thumbs.db
