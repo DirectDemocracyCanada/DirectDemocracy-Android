@@ -313,11 +313,22 @@ class HomeViewModel @Inject constructor(
     }
 
     fun castHeroVote(vote: ApiVote, choiceRaw: String, onRequireSignIn: () -> Unit) {
+        val choice = VoteChoice.fromRaw(choiceRaw) ?: return
         if (!authRepository.isAuthenticated) {
-            onRequireSignIn()
+            // Hold the vote, then sign in; it's sent once they're signed in.
+            viewModelScope.launch {
+                billsRepository.holdGuestVote(
+                    externalBillId = vote.voteIdentifier,
+                    billId = vote.uuid ?: vote.billId ?: vote.id,
+                    choice = choice,
+                    title = vote.title,
+                    summary = vote.glanceSummary,
+                    parliamentSession = vote.parliamentSession,
+                )
+                onRequireSignIn()
+            }
             return
         }
-        val choice = VoteChoice.fromRaw(choiceRaw) ?: return
         logFirstTap("daily_action")
         analytics.track(AnalyticsEvent.DailyActionStarted(_uiState.value.dailyAction?.type ?: "bill"))
 

@@ -2,6 +2,8 @@ package ca.directdemocracycanada.android.core.data
 
 import ca.directdemocracycanada.android.core.analytics.AnalyticsEvent
 import ca.directdemocracycanada.android.core.analytics.AnalyticsTracker
+import ca.directdemocracycanada.android.core.datastore.PendingFirstVote
+import ca.directdemocracycanada.android.core.datastore.SessionMetadataStore
 import ca.directdemocracycanada.android.core.model.AfterVoteSummary
 import ca.directdemocracycanada.android.core.model.ApiBill
 import ca.directdemocracycanada.android.core.model.BillDeepDiveResponseData
@@ -29,6 +31,7 @@ class BillsRepository @Inject constructor(
     private val coalescer: InflightCoalescer,
     private val voteStore: CivicVoteStore,
     private val analytics: AnalyticsTracker,
+    private val metadataStore: SessionMetadataStore,
 ) {
     suspend fun fetchBills(
         page: Int = 1,
@@ -162,4 +165,58 @@ class BillsRepository @Inject constructor(
         voteStore.persistCurrentVotes()
         analytics.track(AnalyticsEvent.VoteCast(choice.apiValue.lowercase()))
     }
+
+    /**
+     * A guest tapped a vote. Keep it on the device until they sign in or sign up
+     * (the latest tap wins), then [submitHeldVote] sends it. Same idea as iOS
+     * `PendingFirstVote` and the web's held votes on /my-mp.
+     */
+    suspend fun holdGuestVote(
+        externalBillId: String,
+        billId: String,
+        choice: VoteChoice,
+        title: String? = null,
+        summary: String? = null,
+        parliamentSession: String? = null,
+    ) = metadataStore.savePendingFirstVote(
+        PendingFirstVote(
+            billId = billId,
+            externalBillId = externalBillId,
+            choice = choice.apiValue,
+            title = title,
+            summary = summary,
+            parliamentSession = parliamentSession,
+        ),
+    )
+
+    /**
+     * Sends the held guest vote right after sign-in. Returns null when nothing was held.
+     * See [keepHeldVoteAfter] for when the vote is kept for the next sign-in.
+     */
+    suspend fun submitHeldVote(): Result<Unit>? {
+        val held = metadataStore.getPendingFirstVote() ?: return null
+        val choice = VoteChoice.fromRaw(held.choice)
+        if (choice == null) {
+            metadataStore.clearPendingFirstVote()
+            return null
+        }
+        val result = submitVote(
+            externalBillId = held.externalBillId,
+            billId = held.billId,
+            choice = choice,
+            title = held.title,
+            summary = held.summary,
+            parliamentSession = held.parliamentSession,
+        )
+        if (!keepHeldVoteAfter(result)) metadataStore.clearPendingFirstVote()
+        return result
+    }
 }
+
+/**
+ * Keep a held vote only when the network failed, so the next sign-in can send it.
+ * Once the server has answered (recorded, already voted, closed, rejected), sending
+ * it again can't help, so it is cleared.
+ */
+internal fun keepHeldVoteAfter(result: Result<Unit>): Boolean =
+    result.exceptionOrNull() is ApiException.NetworkError
