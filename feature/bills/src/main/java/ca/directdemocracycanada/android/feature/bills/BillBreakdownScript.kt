@@ -52,14 +52,22 @@ data class BillBreakdownScript(
             val a = turns.count { it.side == BreakdownSide.AGAINST }
             return minOf(f, a).coerceAtLeast(1)
         }
+
+    /** Claims sources only for a researched debate. */
+    val subtitle: String
+        get() {
+            val each = "$argumentsPerSide argument${if (argumentsPerSide == 1) "" else "s"} each"
+            return if (isLiveDeepDive) "$each, every one sourced. About 2 minutes." else "$each. AI-written common arguments, not quotes."
+        }
 }
 
 object BillBreakdownScriptFactory {
 
+    /** Null when there is no honest debate to show: no research, and a side with no arguments. */
     fun from(
         detail: BillDetailPayload,
         deepDive: BillDeepDivePayload? = null,
-    ): BillBreakdownScript {
+    ): BillBreakdownScript? {
         val jurisdiction = BillJurisdiction.of(detail.billNumber)
         val billBadge = detail.billNumber.uppercase().ifBlank { "BILL" }
         val billLabel = BillJurisdiction.billLabel(detail.billNumber)
@@ -145,100 +153,12 @@ object BillBreakdownScriptFactory {
             )
         }
 
-        // Priority 2: Graceful dynamic fallback when /deep-dive is not yet available (e.g. provincial/new bills)
-        return buildDynamicFallback(
-            detail = detail,
-            jurisdiction = jurisdiction,
-            billBadge = billBadge,
-            billLabel = billLabel,
-            headline = headline,
-            legislatureLine = legislatureLine,
-            statusLine = statusLine,
-            sponsorLine = sponsorLine,
-        )
-    }
-
-    private fun buildDynamicFallback(
-        detail: BillDetailPayload,
-        jurisdiction: BillJurisdiction,
-        billBadge: String,
-        billLabel: String,
-        headline: String,
-        legislatureLine: String,
-        statusLine: String,
-        sponsorLine: String?,
-    ): BillBreakdownScript {
-        val pros = detail.analysis?.pros.orEmpty().map { it.trim() }.filter { it.isNotBlank() }
-        val cons = detail.analysis?.cons.orEmpty().map { it.trim() }.filter { it.isNotBlank() }
-        val plainSummary = detail.analysis?.aiSummary?.takeIf { it.isNotBlank() }
-            ?: detail.analysis?.summary?.takeIf { it.isNotBlank() }
-            ?: detail.analysis?.shortSummary?.takeIf { it.isNotBlank() }
-            ?: detail.officialNote?.takeIf { it.isNotBlank() }
-        val avgCanadian = detail.analysis?.averageCanadian?.takeIf { it.isNotBlank() }
-        val sourceUrl = detail.legisinfoUrl?.takeIf { it.isNotBlank() }
-        val sourceLabel = jurisdiction.officialSourceName
-
-        val forMain = pros.firstOrNull()
-            ?: plainSummary
-            ?: "Supporters argue $billLabel addresses an active policy gap in ${jurisdiction.houseName}."
-        val againstMain = cons.firstOrNull()
-            ?: "Critics want closer scrutiny of costs, unintended impacts, and how $billLabel would be enforced in practice."
-
-        val turns = mutableListOf<BreakdownTurnItem>()
-        turns += BreakdownTurnItem(
-            id = "fb-$billBadge-for-1",
-            side = BreakdownSide.FOR,
-            topic = "Why supporters back $billBadge",
-            speech = forMain,
-            citations = buildList {
-                avgCanadian?.let { add(BreakdownCitation("In the bill", it, sourceUrl, sourceLabel)) }
-                sponsorLine?.let { add(BreakdownCitation("Supporters", "Sponsored by $it.", sourceUrl, sourceLabel)) }
-                if (isEmpty()) add(BreakdownCitation("In the bill", "$billLabel · $statusLine", sourceUrl, sourceLabel))
-            },
-        )
-        turns += BreakdownTurnItem(
-            id = "fb-$billBadge-against-1",
-            side = BreakdownSide.AGAINST,
-            topic = "Key concerns raised",
-            speech = againstMain,
-            citations = buildList {
-                cons.drop(1).take(1).forEach { add(BreakdownCitation("Critics", it, sourceUrl, sourceLabel)) }
-                add(BreakdownCitation("In the bill", "$statusLine in ${jurisdiction.houseName}.", sourceUrl, sourceLabel))
-            },
-        )
-
-        if (pros.size > 1) {
-            turns += BreakdownTurnItem(
-                id = "fb-$billBadge-for-2",
-                side = BreakdownSide.FOR,
-                topic = "Additional case for $billBadge",
-                speech = pros[1],
-                citations = listOf(BreakdownCitation("Supporters", pros[1], sourceUrl, sourceLabel)),
-            )
-        }
-        if (cons.size > 1) {
-            turns += BreakdownTurnItem(
-                id = "fb-$billBadge-against-2",
-                side = BreakdownSide.AGAINST,
-                topic = "Further watchouts",
-                speech = cons[1],
-                citations = listOf(BreakdownCitation("Critics", cons[1], sourceUrl, sourceLabel)),
-            )
-        }
-
-        val isFederal = jurisdiction == BillJurisdiction.FEDERAL
-        val qc = BreakdownQuickCheckItem(
-            question = "Where is $billLabel being debated and who does it apply to?",
-            optionA = "${jurisdiction.houseName} — ${jurisdiction.affectsLine}.",
-            optionB = if (isFederal) {
-                "Only municipal city councils — it does not apply nationally."
-            } else {
-                "Federal Parliament in Ottawa — it overrides all other provinces."
-            },
-            correctOption = "A",
-            explain = "$billLabel is before ${jurisdiction.houseName} ($statusLine) and ${jurisdiction.affectsLine.replaceFirstChar { it.lowercaseChar() }}.",
-        )
-
+        // No researched page: the bill's own pros and cons, as many turns per side.
+        // They have no sources, so none are claimed. Same rule as the website.
+        val pros = detail.analysis?.pros.orEmpty().map { it.trim() }.filter { it.isNotEmpty() }
+        val cons = detail.analysis?.cons.orEmpty().map { it.trim() }.filter { it.isNotEmpty() }
+        val pairs = pros.zip(cons)
+        if (pairs.isEmpty()) return null
         return BillBreakdownScript(
             billBadge = billBadge,
             billLabel = billLabel,
@@ -246,10 +166,15 @@ object BillBreakdownScriptFactory {
             legislatureLine = legislatureLine,
             statusLine = statusLine,
             sponsorLine = sponsorLine,
-            turns = turns,
-            quickCheck = qc,
-            forRecapPoints = pros.ifEmpty { listOf(forMain) }.take(3),
-            againstRecapPoints = cons.ifEmpty { listOf(againstMain) }.take(3),
+            turns = pairs.flatMapIndexed { i, (pro, con) ->
+                listOf(
+                    BreakdownTurnItem("fb-$billBadge-for-$i", BreakdownSide.FOR, topic = "", speech = pro, citations = emptyList()),
+                    BreakdownTurnItem("fb-$billBadge-against-$i", BreakdownSide.AGAINST, topic = "", speech = con, citations = emptyList()),
+                )
+            },
+            quickCheck = null,
+            forRecapPoints = pairs.map { it.first },
+            againstRecapPoints = pairs.map { it.second },
             isLiveDeepDive = false,
         )
     }

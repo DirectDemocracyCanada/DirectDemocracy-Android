@@ -124,7 +124,12 @@ data class BillDetailPayload(
     val personalSummary: String? = null,
     val officialNote: String? = null,
     val statistics: BillStatistics? = null,
+    val billStatus: String? = null,
+    val statusNote: String? = null,
 ) {
+    /** Why voting is closed: the bill never passed before its session ended. Null while voting is open. */
+    val closedNote: String?
+        get() = if (billStatus == "INACTIVE") statusNote ?: "Died when the session ended" else null
     val displayHeadline: String
         get() = shortTitle?.trim()?.takeIf { it.isNotEmpty() && !it.equals(title, ignoreCase = true) } ?: title
     val billNumber: String
