@@ -92,6 +92,11 @@ data class UpdateProfileBody(
 )
 
 @Serializable
+data class UpdateTimezoneBody(
+    val timezone: String,
+)
+
+@Serializable
 data class UpdateDistrictBody(
     val districtId: String,
 )

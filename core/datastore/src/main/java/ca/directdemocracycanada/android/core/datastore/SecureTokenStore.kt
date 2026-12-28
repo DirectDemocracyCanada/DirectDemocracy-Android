@@ -5,8 +5,10 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -23,6 +25,8 @@ import javax.inject.Singleton
 
 private val Context.secureTokenDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "dd_secure_tokens",
+    // A damaged file would otherwise crash every launch; start empty instead (user signs in again).
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
 )
 
 interface SecureTokenStore {

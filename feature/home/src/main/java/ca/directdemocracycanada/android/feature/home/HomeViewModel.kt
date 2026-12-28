@@ -44,6 +44,7 @@ data class HouseStoryItem(
 
 data class HomeUiState(
     val greeting: String = "Good day",
+    val today: java.time.LocalDate = java.time.LocalDate.now(),
     val user: ApiUser? = null,
     val isAuthenticated: Boolean = false,
     val showWelcomeCard: Boolean = false,
@@ -232,6 +233,15 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    /** The app can sit in the background overnight: on return, reload today's vote, date and greeting. */
+    fun refreshIfNewDay() {
+        if (java.time.LocalDate.now() != _uiState.value.today) {
+            refresh()
+        } else {
+            _uiState.update { it.copy(greeting = computeGreeting(it.user?.resolvedName)) }
+        }
+    }
+
     fun refresh(isPullRefresh: Boolean = false) {
         viewModelScope.launch {
             val user = authRepository.currentUser
@@ -244,6 +254,7 @@ class HomeViewModel @Inject constructor(
                     user = user,
                     isAuthenticated = isAuth,
                     greeting = computeGreeting(user?.resolvedName),
+                    today = java.time.LocalDate.now(),
                 )
             }
 

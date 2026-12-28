@@ -33,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,8 +73,12 @@ fun HomeScreen(
     val spacing = DDTheme.spacing
     var showCompassSheet by remember { mutableStateOf(false) }
 
-    val todayDateLabel = remember {
+    val todayDateLabel = remember(state.today) {
         SimpleDateFormat("EEEE, MMMM d", Locale.CANADA).format(Date())
+    }
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshIfNewDay()
+        onPauseOrDispose { }
     }
 
     LaunchedEffect(Unit) {

@@ -156,6 +156,14 @@ Fixed:
   - Screen reader: every button has a label.
   - API calls: MP profiles fetched the hidden Open Ledger tab, and startup fetched the streak twice; both removed. Home no longer flashes "0-day streak" before it loads.
   - Still needs a real phone or Google Play's device tests: speed on a cheap phone.
+- [x] Edge-case review (2026-12-28):
+  - A link like `directdemocracy:bills` (no `//`) crashed the app; any page or app could send it. Fixed.
+  - A damaged settings file would crash every launch; it now resets (the user signs in again).
+  - Saved data trusted the phone clock: saved while the clock was set ahead, it stayed "fresh" until the clock caught up. Capped.
+  - Left open overnight, Home kept yesterday's date, greeting and vote; Home and Brief now reload when the app returns on a new day (same-day returns still make no calls).
+  - No app ever sent the user's time zone, so the server counted every "today" (streaks, daily act) in Toronto time. Android now sends the phone's zone when it differs. Web and iOS still don't.
+  - Postal code lookup accepts dashes.
+  - Checked and fine: server responses missing fields, French-locale number formatting, notification permission denied, keystore failure, account switching (saved data is public only), external links with no app to open them, odd search text, empty results.
 
 Still open before wide release:
 - [x] Skippable phone-verification screen right after sign-up (iOS has `MandatoryPhoneVerificationView`; Android only offers it in Account settings).

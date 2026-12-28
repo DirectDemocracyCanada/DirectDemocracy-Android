@@ -80,6 +80,7 @@ import ca.directdemocracycanada.android.core.model.UpdateInterestsBody
 import ca.directdemocracycanada.android.core.model.NotificationPrefsData
 import ca.directdemocracycanada.android.core.model.UpdateNotificationPrefsBody
 import ca.directdemocracycanada.android.core.model.UpdateProfileBody
+import ca.directdemocracycanada.android.core.model.UpdateTimezoneBody
 import ca.directdemocracycanada.android.core.model.UserStats
 import ca.directdemocracycanada.android.core.model.UserVoteRecord
 import kotlinx.serialization.Serializable
@@ -219,6 +220,9 @@ interface VotesApi {
 interface UserCivicApi {
     @GET("user/me/streak")
     suspend fun fetchStreak(): ApiResponse<StreakPayload>
+
+    @PATCH("user/me/timezone")
+    suspend fun updateTimezone(@Body body: UpdateTimezoneBody): Response<ResponseBody>
 
     @GET("user/me/daily-action")
     suspend fun fetchDailyAction(): ApiResponse<DailyActionEnvelopeData>

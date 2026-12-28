@@ -34,4 +34,10 @@ class CacheFreshnessTest {
         assertEquals(CacheFreshness.TOO_OLD, result)
         assertFalse(result.canServe)
     }
+
+    @Test
+    fun `too old when saved while the clock was set far ahead`() {
+        val result = CacheFreshness.classify(expiresAtMillis = 100_000L, nowMillis = 10_000L, maxStaleMillis = 5_000L)
+        assertEquals(CacheFreshness.TOO_OLD, result)
+    }
 }

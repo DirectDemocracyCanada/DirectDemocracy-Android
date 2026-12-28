@@ -75,7 +75,15 @@ class BriefingViewModel @Inject constructor(
         load()
     }
 
+    private var loadedDay = java.time.LocalDate.now()
+
+    /** Back from the background on a new day: fetch today's brief. */
+    fun reloadIfNewDay() {
+        if (java.time.LocalDate.now() != loadedDay) load()
+    }
+
     fun load(isPullRefresh: Boolean = false) {
+        loadedDay = java.time.LocalDate.now()
         val user = authRepository.currentUser
         val isAuth = authRepository.isAuthenticated
         viewModelScope.launch {
