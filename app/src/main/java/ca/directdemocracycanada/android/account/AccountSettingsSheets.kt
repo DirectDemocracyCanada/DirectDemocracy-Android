@@ -123,6 +123,9 @@ internal fun PhoneVerificationSheet(
     onSendCode: (String) -> Unit,
     onConfirmCode: (phone: String, code: String) -> Unit,
     onDismiss: () -> Unit,
+    title: String = "Verify Canadian Phone",
+    message: String = "One-time SMS verification confirms one real Canadian per account and unlocks the Midnight Beaver avatar.",
+    skipLabel: String? = null,
 ) {
     val colors = DDTheme.colors
     var phone by remember { mutableStateOf("") }
@@ -133,10 +136,10 @@ internal fun PhoneVerificationSheet(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Verify Canadian Phone", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = colors.textPrimary)
+            Text(title, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = colors.textPrimary)
             errorMessage?.let { Text(it, style = DDTheme.typography.bodySecondary, color = colors.red) }
             Text(
-                "One-time SMS verification confirms one real Canadian per account and unlocks the Midnight Beaver avatar.",
+                message,
                 style = DDTheme.typography.bodySecondary,
                 color = colors.textSecondary,
             )
@@ -171,6 +174,11 @@ internal fun PhoneVerificationSheet(
                     enabled = phone.filter { it.isDigit() }.length >= 10,
                     onClick = { onSendCode(phone) },
                 )
+            }
+            skipLabel?.let {
+                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Text(it, color = colors.textSecondary, fontWeight = FontWeight.SemiBold)
+                }
             }
             Spacer(modifier = Modifier.height(16.dp))
         }

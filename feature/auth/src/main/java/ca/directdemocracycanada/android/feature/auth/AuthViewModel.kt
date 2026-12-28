@@ -266,6 +266,9 @@ class AuthViewModel @Inject constructor(
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            // Set before registering: a successful register flips the session to signed-in
+            // straight away, and the shell must already know to offer phone verification.
+            metadataStore.setPhonePromptPending(true)
             authRepository.register(
                 email = s.identifier,
                 username = s.username,
@@ -280,18 +283,23 @@ class AuthViewModel @Inject constructor(
                             flushHeldFirstVoteIfAny()
                             _uiState.update { it.copy(isLoading = false) }
                         }
-                        is RegisterOutcome.PendingMpSignup -> _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                stage = AuthScreenStage.MP_EMAIL_VERIFY,
-                                pendingMpEmail = outcome.email,
-                                mpVerifyCode = "",
-                                infoMessage = "We sent a 6-digit code to ${outcome.email}.",
-                            )
+                        is RegisterOutcome.PendingMpSignup -> {
+                            // MPs verify by email; no phone prompt.
+                            viewModelScope.launch { metadataStore.setPhonePromptPending(false) }
+                            _uiState.update {
+                                it.copy(
+                                    isLoading = false,
+                                    stage = AuthScreenStage.MP_EMAIL_VERIFY,
+                                    pendingMpEmail = outcome.email,
+                                    mpVerifyCode = "",
+                                    infoMessage = "We sent a 6-digit code to ${outcome.email}.",
+                                )
+                            }
                         }
                     }
                 }
                 .onFailure { e ->
+                    metadataStore.setPhonePromptPending(false)
                     _uiState.update { it.copy(isLoading = false, errorMessage = e.message ?: "Registration failed.") }
                 }
         }
