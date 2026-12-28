@@ -75,7 +75,7 @@ class AuthRepository @Inject constructor(
     /**
      * Startup bootstrap matching iOS Networking/README.md:
      * 1. Run cache schema migration
-     * 2. Restore cached user + cached vote spine if within 7-day offline grace window
+     * 2. Restore cached user + cached vote spine if within 90-day offline grace window
      * 3. Validate via GET /auth/me -> hydrate live vote history
      */
     suspend fun bootstrapSession() {
@@ -100,6 +100,7 @@ class AuthRepository @Inject constructor(
             val response = authApi.me()
             val user = response.data?.user
             if (response.success && user != null) {
+                saveRenewedToken(response.data?.token, sentToken = token)
                 metadataStore.saveCachedUser(user)
                 _sessionState.value = AuthSessionState.Authenticated(user)
                 hydrateVoteHistoryQuietly()
@@ -121,12 +122,19 @@ class AuthRepository @Inject constructor(
     }
 
     suspend fun refreshCurrentUser(): Result<ApiUser> = runApiCatching {
+        val token = tokenStore.getToken()
         val response = authApi.me()
         val user = response.data?.user
             ?: throw ApiException.ServerError(400, response.error ?: "Unable to refresh user")
+        saveRenewedToken(response.data?.token, sentToken = token)
         metadataStore.saveCachedUser(user)
         _sessionState.value = AuthSessionState.Authenticated(user)
         user
+    }
+
+    /** Not if the person signed out or switched accounts while the request ran. */
+    private suspend fun saveRenewedToken(renewed: String?, sentToken: String?) {
+        if (renewed != null && tokenStore.getToken() == sentToken) tokenStore.saveToken(renewed)
     }
 
     fun updateCachedUserLocally(user: ApiUser) {

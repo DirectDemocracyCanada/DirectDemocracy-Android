@@ -1,5 +1,6 @@
 package ca.directdemocracycanada.android.core.data
 
+import ca.directdemocracycanada.android.core.datastore.SecureTokenStore
 import ca.directdemocracycanada.android.core.model.ApiNotification
 import ca.directdemocracycanada.android.core.model.BetaFeedbackBody
 import ca.directdemocracycanada.android.core.model.ChangePasswordBody
@@ -26,6 +27,7 @@ class UserCivicRepository @Inject constructor(
     private val userCivicApi: UserCivicApi,
     private val authApi: AuthApi,
     private val votesApi: VotesApi,
+    private val tokenStore: SecureTokenStore,
 ) {
     suspend fun fetchUserStats(): Result<UserStats?> = runApiCatching {
         userCivicApi.fetchUserStats().data
@@ -96,6 +98,8 @@ class UserCivicRepository @Inject constructor(
         if (!res.isSuccessful) {
             throw ApiErrorMapper.fromFailedResponse(res, "Could not change password.")
         }
+        // A password change ends every session; this one replaces ours.
+        res.body()?.data?.token?.let { tokenStore.saveToken(it) }
     }
 
     suspend fun sendPhoneVerificationCode(rawPhone: String): Result<Unit> = runApiCatching {

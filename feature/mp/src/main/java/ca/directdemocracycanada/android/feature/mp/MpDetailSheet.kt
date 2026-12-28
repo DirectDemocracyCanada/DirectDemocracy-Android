@@ -228,7 +228,7 @@ internal fun MpDetailSheet(
                                         placeholder = "Too early to tell",
                                     )
                                     Text(
-                                        text = "Once people in ${mp.district ?: "this riding"} vote on bills, you'll see how often $firstName matches them.",
+                                        text = "Once 10 people in ${mp.district ?: "this riding"} vote on bills, you'll see how often $firstName matches them.",
                                         fontSize = 12.sp,
                                         color = colors.textSecondary,
                                     )

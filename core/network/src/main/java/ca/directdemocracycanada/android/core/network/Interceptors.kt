@@ -27,9 +27,13 @@ class JwtAuthInterceptor(
         }
         val response = chain.proceed(builder.build())
         if (response.code == 401 && !token.isNullOrBlank()) {
-            // Preserve session metadata for 7-day soft-reauth while dropping expired JWT.
-            runBlocking { tokenStore.clearTokenOnly() }
-            sessionExpiryBus?.notifyExpired()
+            // A password change replaces the token; a slower request still holding
+            // the old one must not sign the person out.
+            if (runBlocking { tokenStore.getToken() } == token) {
+                // Preserve session metadata for soft-reauth while dropping expired JWT.
+                runBlocking { tokenStore.clearTokenOnly() }
+                sessionExpiryBus?.notifyExpired()
+            }
         }
         return response
     }
