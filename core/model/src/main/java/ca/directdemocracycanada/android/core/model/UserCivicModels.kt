@@ -102,6 +102,11 @@ data class UpdateInterestsBody(
 )
 
 @Serializable
+data class NotificationPrefsData(
+    val email: Boolean = true,
+)
+
+@Serializable
 data class NotificationChannelPrefs(
     val email: Boolean? = null,
     val push: Boolean? = null,

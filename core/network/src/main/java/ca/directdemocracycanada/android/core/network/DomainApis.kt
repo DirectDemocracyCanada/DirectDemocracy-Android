@@ -77,6 +77,7 @@ import ca.directdemocracycanada.android.core.model.UnreadNotificationCountData
 import ca.directdemocracycanada.android.core.model.UpcomingVotesData
 import ca.directdemocracycanada.android.core.model.UpdateDistrictBody
 import ca.directdemocracycanada.android.core.model.UpdateInterestsBody
+import ca.directdemocracycanada.android.core.model.NotificationPrefsData
 import ca.directdemocracycanada.android.core.model.UpdateNotificationPrefsBody
 import ca.directdemocracycanada.android.core.model.UpdateProfileBody
 import ca.directdemocracycanada.android.core.model.UserStats
@@ -232,6 +233,9 @@ interface UserCivicApi {
 
     @GET("notifications")
     suspend fun fetchNotifications(): ApiResponse<List<ApiNotification>>
+
+    @GET("notifications/preferences")
+    suspend fun fetchNotificationPrefs(): ApiResponse<NotificationPrefsData>
 
     @GET("notifications/unread-count")
     suspend fun fetchUnreadNotificationCount(): ApiResponse<UnreadNotificationCountData>

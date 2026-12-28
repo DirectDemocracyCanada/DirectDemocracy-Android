@@ -134,7 +134,16 @@ class HomeViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
+            var lastVoteCount = -1
             voteStore.choicesByKey.collect { choices ->
+                // A vote recorded anywhere (a bill page, or the guest vote saved at sign-in)
+                // changes the streak, so reload it instead of waiting for a manual refresh.
+                if (lastVoteCount in 0 until choices.size && authRepository.isAuthenticated) {
+                    viewModelScope.launch {
+                        homeRepository.fetchStreak().getOrNull()?.let { s -> _uiState.update { it.copy(streak = s) } }
+                    }
+                }
+                lastVoteCount = choices.size
                 _uiState.update { state ->
                     val updated = state.copy(
                         userVotesByKey = choices,

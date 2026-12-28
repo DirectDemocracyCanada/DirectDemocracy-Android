@@ -70,6 +70,10 @@ class UserCivicRepository @Inject constructor(
         }
     }
 
+    suspend fun fetchEmailAlertsEnabled(): Result<Boolean> = runApiCatching {
+        userCivicApi.fetchNotificationPrefs().data?.email ?: true
+    }
+
     suspend fun updateNotificationPrefs(email: Boolean?, push: Boolean?, sms: Boolean?): Result<Unit> = runApiCatching {
         val res = userCivicApi.updateNotificationPrefs(
             UpdateNotificationPrefsBody(NotificationChannelPrefs(email = email, push = push, sms = sms)),

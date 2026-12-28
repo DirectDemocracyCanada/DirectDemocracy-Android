@@ -67,4 +67,10 @@ class ApiErrorMapperTest {
         }
         assertTrue("CancellationException must propagate", caughtCancellation)
     }
+
+    @Test
+    fun `validation errors show the first specific reason`() {
+        val body = """{"success":false,"error":"Invalid input","details":[{"message":"Username can only contain letters, numbers, and underscores","path":["username"]}]}"""
+        assertEquals("Username can only contain letters, numbers, and underscores", ApiErrorMapper.extractServerMessage(body))
+    }
 }

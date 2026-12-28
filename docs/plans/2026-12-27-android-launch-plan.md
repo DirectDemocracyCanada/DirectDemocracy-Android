@@ -129,11 +129,27 @@ Decided 2026-12-27: website links never open the app. People use the website on 
 - [x] Kept: `launchMode="singleTask"`, so a notification or link opens in the running app instead of a second copy (which dropped guests to the welcome screen).
 - [x] Kept: shared links use www and the bill's real id plus session.
 
+### Polish pass (2026-12-27, emulator walk-through)
+Fixed:
+- [x] **Sign-up failed for everyone** ("Invalid input"): the app's Json dropped default values, so `agreedToPolicies: true` was never sent. `encodeDefaults = true` (also sends `method: "email"` on three account requests). Test: `RequestEncodingTest`.
+- [x] Validation errors show the server's specific reason instead of "Invalid input".
+- [x] The keyboard covered the lower sign-up fields and the Create button (`imePadding`).
+- [x] Removed the visible refresh buttons on Home and Polls (pull-to-refresh on Home stays).
+- [x] Home streak said 0 right after the first vote: it now reloads whenever a vote is recorded.
+- [x] Account "Email alerts" / "Push notifications" reset to on every visit. Email now loads from `GET /notifications/preferences`; push is stored on the device and the background check respects it.
+- [x] Hid "Expenses & disclosures" and the Open Ledger tab ("currently syncing" was untrue: no server data).
+- [x] Terms & Privacy row used a bell icon.
+
+Still open before wide release:
+- [ ] Skippable phone-verification screen right after sign-up (iOS has `MandatoryPhoneVerificationView`; Android only offers it in Account settings).
+- [ ] Bills and MPs each show two search buttons (header + in-page).
+- [ ] "Anonymous product analytics" defaults to on: owner decision, and declare it in the Play Data safety form.
+
 ## Phase 5: Release hardening
 
 ### Task 11: Release build
 - [ ] Set `isMinifyEnabled = true` and `isShrinkResources = true`. Add R8 keep rules for kotlinx-serialization `@Serializable` classes and Retrofit interfaces. Smoke-test the minified release build on the emulator (Review Focus 4).
-- [ ] Raise `compileSdk` and `targetSdk` to the level Play Console currently requires for new apps.
+- [ ] Raise `compileSdk` and `targetSdk` to the level Play Console currently requires for new apps (check Play's target API policy; currently 35, likely 36 required for new apps by now).
 - [ ] Signing: an upload keystore kept outside the repo. Read its passwords from `~/.gradle/gradle.properties` or CI secrets. `./gradlew :app:bundleRelease` produces an `.aab`.
 - [ ] Hide any "Upgrade / Premium" button on Android until Play Billing exists. Play policy doesn't allow pointing users to web payment for digital features.
 - [ ] Split `BillInteractiveBreakdown.kt` and `BillDetailScreen.kt` under 800 lines (move code only, no behavior change).
