@@ -19,6 +19,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -211,6 +218,11 @@ fun DDVoteActionBar(
     modifier: Modifier = Modifier,
 ) {
     val colors = DDTheme.colors
+    // Show the tapped choice (with a spinner) while it's sending, so a slow connection
+    // doesn't look like a missed tap.
+    var pending by remember { mutableStateOf<String?>(null) }
+    val shown = if (isSubmitting) pending ?: selectedChoice else selectedChoice
+    val pick: (String) -> Unit = { pending = it; onVote(it) }
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -218,26 +230,26 @@ fun DDVoteActionBar(
     ) {
         VoteChoiceButton(
             label = "Yes",
-            isSelected = selectedChoice.equals("YES", ignoreCase = true) || selectedChoice.equals("yea", ignoreCase = true),
+            isSelected = shown.equals("YES", ignoreCase = true) || shown.equals("yea", ignoreCase = true),
             activeColor = colors.voteYes,
-            enabled = !isSubmitting,
-            onClick = { onVote("YES") },
+            busy = isSubmitting,
+            onClick = { pick("YES") },
             modifier = Modifier.weight(1f),
         )
         VoteChoiceButton(
             label = "No",
-            isSelected = selectedChoice.equals("NO", ignoreCase = true) || selectedChoice.equals("nay", ignoreCase = true),
+            isSelected = shown.equals("NO", ignoreCase = true) || shown.equals("nay", ignoreCase = true),
             activeColor = colors.voteNo,
-            enabled = !isSubmitting,
-            onClick = { onVote("NO") },
+            busy = isSubmitting,
+            onClick = { pick("NO") },
             modifier = Modifier.weight(1f),
         )
         VoteChoiceButton(
             label = "Abstain",
-            isSelected = selectedChoice.equals("ABSTAIN", ignoreCase = true),
+            isSelected = shown.equals("ABSTAIN", ignoreCase = true),
             activeColor = colors.voteAbstain,
-            enabled = !isSubmitting,
-            onClick = { onVote("ABSTAIN") },
+            busy = isSubmitting,
+            onClick = { pick("ABSTAIN") },
             modifier = Modifier.weight(1f),
         )
     }
@@ -248,7 +260,7 @@ private fun VoteChoiceButton(
     label: String,
     isSelected: Boolean,
     activeColor: Color,
-    enabled: Boolean,
+    busy: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -263,18 +275,35 @@ private fun VoteChoiceButton(
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             onClick()
         },
-        enabled = enabled,
+        enabled = !busy,
         modifier = modifier.heightIn(min = 46.dp),
         shape = RoundedCornerShape(14.dp),
         color = container,
         border = border,
     ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)) {
-            Text(
-                text = label,
-                style = DDTheme.typography.buttonLabel,
-                color = content,
-            )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+        ) {
+            if (busy && isSelected) {
+                CircularProgressIndicator(color = content, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
+            }
+            DDMaxFontScale {
+                Text(
+                    text = label,
+                    style = DDTheme.typography.buttonLabel,
+                    color = content,
+                    maxLines = 1,
+                )
+            }
         }
     }
+}
+
+/** Short fixed labels (tab bar, vote buttons) stop growing past [max]× so the largest system font doesn't break them. */
+@Composable
+fun DDMaxFontScale(max: Float = 1.3f, content: @Composable () -> Unit) {
+    val d = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(max)), content = content)
 }

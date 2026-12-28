@@ -50,7 +50,6 @@ import ca.directdemocracycanada.android.core.designsystem.DDChunkyButton
 import ca.directdemocracycanada.android.core.designsystem.DDPillBadge
 import ca.directdemocracycanada.android.core.designsystem.DDTheme
 import ca.directdemocracycanada.android.core.designsystem.DDSecondaryButton
-import ca.directdemocracycanada.android.core.model.StreakPayload
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -245,11 +244,14 @@ fun HomeScreen(
 
             // Mon-Sun HomeWeekStreak strip
             if (state.isAuthenticated) {
-                item {
-                    HomeWeekStreakRow(
-                        streak = state.streak ?: StreakPayload(),
-                        modifier = Modifier.padding(horizontal = spacing.screenInset),
-                    )
+                // Hidden until loaded, so it never flashes "0-day streak".
+                state.streak?.let { streak ->
+                    item {
+                        HomeWeekStreakRow(
+                            streak = streak,
+                            modifier = Modifier.padding(horizontal = spacing.screenInset),
+                        )
+                    }
                 }
             } else {
                 item {
@@ -264,7 +266,7 @@ fun HomeScreen(
                                 color = colors.textPrimary,
                             )
                             Text(
-                                text = "Sign in to record votes on your civic record, sync across web & iOS, and build your daily streak.",
+                                text = "Sign in to record votes on your civic record, sync across your devices, and build your daily streak.",
                                 style = DDTheme.typography.bodySecondary,
                                 color = colors.textSecondary,
                             )

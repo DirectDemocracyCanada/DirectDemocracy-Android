@@ -94,9 +94,6 @@ class MpRepository @Inject constructor(
             val profileDeferred = async { runApiCatching { mpApi.fetchMpProfile(slug).data }.getOrNull() ?: mp }
             val votesDeferred = async { runApiCatching { mpApi.fetchMpVotes(slug).data.orEmpty() }.getOrDefault(emptyList()) }
             val platformDeferred = async { runApiCatching { mpApi.fetchMpPlatform(slug).data }.getOrNull() }
-            val ledgerDeferred = async {
-                if (mp.id.isNotBlank()) runApiCatching { mpApi.fetchMpOpenLedger(mp.id).data }.getOrNull() else null
-            }
             val questionsDeferred = async {
                 runApiCatching { mpApi.fetchMpQuestions(slug).data?.items.orEmpty() }.getOrDefault(emptyList())
             }
@@ -107,7 +104,7 @@ class MpRepository @Inject constructor(
                 profile = profileDeferred.await(),
                 votes = votesDeferred.await(),
                 platform = platformDeferred.await(),
-                openLedger = ledgerDeferred.await(),
+                openLedger = null, // Ledger tab is hidden; don't spend a call on it.
                 questions = questionsDeferred.await(),
                 notices = noticesDeferred.await(),
             )

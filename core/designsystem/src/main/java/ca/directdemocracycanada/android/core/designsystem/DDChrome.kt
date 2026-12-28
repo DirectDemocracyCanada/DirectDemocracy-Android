@@ -356,7 +356,7 @@ fun DDFloatingTabBar(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(52.dp)
+                            .heightIn(min = 52.dp)
                             .clip(capsuleShape)
                             .background(if (isSelected) selectedPillFill else Color.Transparent)
                             .clickable {
@@ -377,13 +377,15 @@ fun DDFloatingTabBar(
                                 tint = tint,
                                 modifier = Modifier.size(20.dp),
                             )
-                            Text(
-                                text = item.label,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = tint,
-                                maxLines = 1,
-                            )
+                            DDMaxFontScale {
+                                Text(
+                                    text = item.label,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = tint,
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     }
                 }

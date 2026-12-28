@@ -42,9 +42,11 @@ object NetworkModule {
         @Named("isDebugBuild") isDebugBuild: Boolean,
     ): OkHttpClient {
         val builder = OkHttpClient.Builder()
-            .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .writeTimeout(30, TimeUnit.SECONDS)
+            // The API answers in well under a second; 15s is long enough for a slow phone
+            // network and short enough that a stalled server doesn't leave a 30s spinner.
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .writeTimeout(15, TimeUnit.SECONDS)
             .addInterceptor(JwtAuthInterceptor(tokenStore, sessionExpiryBus))
             .addInterceptor(SafeRetryInterceptor())
         if (isDebugBuild) {
