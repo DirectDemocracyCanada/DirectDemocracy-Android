@@ -386,14 +386,22 @@ class BillDetailViewModel @Inject constructor(
         onRequireSignIn: () -> Unit,
         showMomentDialog: Boolean = true,
     ) {
-        if (!authRepository.isAuthenticated) {
-            onRequireSignIn()
-            return
-        }
         val detail = _uiState.value.detail ?: return
         val choice = VoteChoice.fromRaw(choiceRaw) ?: return
         val extId = detail.externalBillId ?: detail.id ?: return
         val billKey = detail.uuid ?: detail.id ?: extId
+        val summary = detail.analysis?.aiSummary?.takeIf { it.isNotBlank() }
+            ?: detail.analysis?.summary?.takeIf { it.isNotBlank() }
+            ?: detail.analysis?.shortSummary
+        if (!authRepository.isAuthenticated) {
+            // Hold the vote, then sign in; it's sent once they're signed in.
+            // Sign-in only after the save, since it tears this screen down.
+            viewModelScope.launch {
+                billsRepository.holdGuestVote(extId, billKey, choice, detail.title, summary, detail.parliamentSession)
+                onRequireSignIn()
+            }
+            return
+        }
 
         viewModelScope.launch {
             _uiState.update { it.copy(isVoting = true, errorMessage = null, voteJustRecorded = false) }
@@ -402,9 +410,7 @@ class BillDetailViewModel @Inject constructor(
                 billId = billKey,
                 choice = choice,
                 title = detail.title,
-                summary = detail.analysis?.aiSummary?.takeIf { it.isNotBlank() }
-                    ?: detail.analysis?.summary?.takeIf { it.isNotBlank() }
-                    ?: detail.analysis?.shortSummary,
+                summary = summary,
                 introducedDate = detail.introducedDate,
                 parliamentSession = detail.parliamentSession,
             )

@@ -13,7 +13,6 @@ import ca.directdemocracycanada.android.core.model.LoginResult
 import ca.directdemocracycanada.android.core.model.MfaLoginChallenge
 import ca.directdemocracycanada.android.core.model.PostalCodeDistrictLookup
 import ca.directdemocracycanada.android.core.model.RegisterOutcome
-import ca.directdemocracycanada.android.core.model.VoteChoice
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -386,24 +385,9 @@ class AuthViewModel @Inject constructor(
         authRepository.continueAsGuest()
     }
 
+    // Sends a vote the guest held (welcome flow, a bill, or today's vote) now that
+    // they're signed in. Kept for the next sign-in only if the network failed.
     private suspend fun flushHeldFirstVoteIfAny() {
-        val stored = metadataStore.getPendingFirstVote()
-        val bill = _uiState.value.sampleBill
-        val externalId = stored?.externalBillId ?: bill?.billNumber ?: return
-        val billId = stored?.billId ?: bill?.id ?: return
-        val rawChoice = stored?.choice ?: _uiState.value.heldChoice ?: return
-        val choice = VoteChoice.fromRaw(rawChoice) ?: return
-        runCatching {
-            billsRepository.submitVote(
-                externalBillId = externalId,
-                billId = billId,
-                choice = choice,
-                title = stored?.title ?: bill?.title,
-                summary = stored?.summary ?: bill?.glanceSummary,
-                introducedDate = bill?.introducedDate,
-                parliamentSession = stored?.parliamentSession ?: bill?.parliamentSession,
-            )
-            metadataStore.clearPendingFirstVote()
-        }
+        billsRepository.submitHeldVote()
     }
 }

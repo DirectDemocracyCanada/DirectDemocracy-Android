@@ -24,6 +24,13 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Local backend for testing: ./gradlew :app:installDebug -PapiBaseUrl=http://10.0.2.2:3001
+            // (10.0.2.2 is the host Mac from the emulator). Defaults to prod.
+            (project.findProperty("apiBaseUrl") as String?)?.let {
+                buildConfigField("String", "API_BASE_URL", "\"$it\"")
+            }
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(

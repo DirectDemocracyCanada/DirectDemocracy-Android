@@ -98,7 +98,10 @@ Fixed on the server instead (Task 3), so no client change is needed and iOS is f
 
 ## Phase 2: Core loop parity
 
-### Task 6: Held votes for signed-out users
+### Task 6: Held votes for signed-out users (done 2026-12-27)
+Done: a guest's vote on the home "today" card or a bill page is saved (`BillsRepository.holdGuestVote`) and sent once after sign-in or sign-up (`submitHeldVote`). It's kept for the next sign-in only on a network failure (`keepHeldVoteAfter`). Also fixed a crash: `core:datastore` lacked the kotlin-serialization plugin, so saving any held vote, the welcome-flow one included, crashed the app. Checked on the emulator against the local API: both paths record the vote exactly once.
+
+Original plan:
 **Files:** `core/data/CivicVoteStore.kt`, `feature/auth/AuthViewModel.kt`, `feature/bills/BillsViewModel.kt`.
 - [ ] First check what guest mode does on a vote today. If it already blocks the vote with a sign-in prompt, decide whether to hold the vote instead (web #89 holds it).
 - [ ] If holding: store `{districtId, postalCode, votes[]}` in DataStore. After sign-in or register succeeds, call `PATCH user/district` then `POST votes` once per held vote, and clear the store only on success. Test that two sign-in events submit each held vote once.
