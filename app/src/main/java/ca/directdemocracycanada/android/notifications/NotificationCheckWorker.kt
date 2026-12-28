@@ -11,11 +11,13 @@ import androidx.work.WorkerParameters
 import ca.directdemocracycanada.android.core.data.UserCivicRepository
 import ca.directdemocracycanada.android.core.data.pickNewAlerts
 import ca.directdemocracycanada.android.core.datastore.SecureTokenStore
+import ca.directdemocracycanada.android.core.datastore.SessionMetadataStore
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.first
 
 /**
  * Every few hours, reads the user's in-app notifications from our own API
@@ -35,11 +37,13 @@ class NotificationCheckWorker(
     interface Deps {
         fun tokenStore(): SecureTokenStore
         fun userCivicRepository(): UserCivicRepository
+        fun metadataStore(): SessionMetadataStore
     }
 
     override suspend fun doWork(): Result {
         val deps = EntryPointAccessors.fromApplication(applicationContext, Deps::class.java)
         if (deps.tokenStore().getToken().isNullOrBlank()) return Result.success()
+        if (!deps.metadataStore().phoneAlertsFlow.first()) return Result.success() // switched off in Account
         // A failed check just waits for the next run; no retries needed.
         val list = deps.userCivicRepository().fetchNotifications().getOrElse { return Result.success() }
         val prefs = applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

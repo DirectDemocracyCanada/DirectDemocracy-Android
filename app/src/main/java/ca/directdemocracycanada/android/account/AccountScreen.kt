@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Interests
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Route
@@ -115,8 +116,7 @@ fun AccountScreen(
     var showFeedbackSheet by remember { mutableStateOf(false) }
     var showDataSheet by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
-    var emailNotif by remember { mutableStateOf(true) }
-    var pushNotif by remember { mutableStateOf(true) }
+    val phoneAlerts by viewModel.phoneAlerts.collectAsStateWithLifecycle()
 
     LaunchedEffect(state.exportedCsv) {
         val csv = state.exportedCsv ?: return@LaunchedEffect
@@ -200,7 +200,7 @@ fun AccountScreen(
                 }
                 item {
                     DDCard(cornerRadius = 18.dp, contentPadding = PaddingValues(0.dp)) {
-                        SettingsRow(Icons.Default.Notifications, "Terms & Privacy Policy", "directdemocracycanada.ca") {
+                        SettingsRow(Icons.Default.Description, "Terms & Privacy Policy", "directdemocracycanada.ca") {
                             runCatching { uriHandler.openUri("https://www.directdemocracycanada.ca/privacy") }
                         }
                     }
@@ -495,14 +495,8 @@ fun AccountScreen(
                         DDCard(cornerRadius = 18.dp) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("NOTIFICATIONS & PRIVACY", style = DDTheme.typography.statLabel, color = colors.textSecondary)
-                                ToggleRow("Email alerts", emailNotif) {
-                                    emailNotif = it
-                                    viewModel.updateNotificationPrefs(emailNotif, pushNotif, false)
-                                }
-                                ToggleRow("Push notifications", pushNotif) {
-                                    pushNotif = it
-                                    viewModel.updateNotificationPrefs(emailNotif, pushNotif, false)
-                                }
+                                ToggleRow("Email alerts", state.emailAlerts, viewModel::setEmailAlerts)
+                                ToggleRow("Push notifications", phoneAlerts, viewModel::setPhoneAlerts)
                                 ToggleRow("Anonymous product analytics", analyticsConsent) {
                                     viewModel.setAnalyticsConsent(it)
                                 }
@@ -517,7 +511,7 @@ fun AccountScreen(
                             HorizontalDivider(color = colors.borderSubtle, modifier = Modifier.padding(horizontal = 16.dp))
                             SettingsRow(Icons.AutoMirrored.Filled.HelpOutline, "Transparency & Beta Feedback", "Sources, methodology & bug reports") { showFeedbackSheet = true }
                             HorizontalDivider(color = colors.borderSubtle, modifier = Modifier.padding(horizontal = 16.dp))
-                            SettingsRow(Icons.Default.Notifications, "Terms & Privacy Policy", "directdemocracycanada.ca") {
+                            SettingsRow(Icons.Default.Description, "Terms & Privacy Policy", "directdemocracycanada.ca") {
                                 runCatching { uriHandler.openUri("https://www.directdemocracycanada.ca/privacy") }
                             }
                             HorizontalDivider(color = colors.borderSubtle, modifier = Modifier.padding(horizontal = 16.dp))

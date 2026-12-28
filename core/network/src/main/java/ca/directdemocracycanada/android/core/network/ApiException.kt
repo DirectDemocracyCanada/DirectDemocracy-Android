@@ -2,6 +2,7 @@ package ca.directdemocracycanada.android.core.network
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -72,7 +73,10 @@ object ApiErrorMapper {
         if (rawBody.isNullOrBlank()) return null
         return runCatching {
             val obj = json.parseToJsonElement(rawBody) as? JsonObject ?: return null
-            obj["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            // Validation failures say "Invalid input" plus a specific reason per field.
+            ((obj["details"] as? JsonArray)?.firstOrNull() as? JsonObject)
+                ?.get("message")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                ?: obj["error"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
                 ?: obj["message"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
         }.getOrNull()
     }

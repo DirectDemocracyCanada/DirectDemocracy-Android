@@ -51,6 +51,7 @@ class SessionMetadataStore @Inject constructor(
         private val KEY_CACHED_USER = stringPreferencesKey("dd_cached_user_v1")
         private val KEY_THEME_MODE = stringPreferencesKey("dd_theme_mode")
         private val KEY_ANALYTICS_CONSENT = booleanPreferencesKey("dd_analytics_consent")
+        private val KEY_PHONE_ALERTS = booleanPreferencesKey("dd_phone_alerts")
         private val KEY_PENDING_FIRST_VOTE = stringPreferencesKey("dd_pending_first_vote_v1")
         private val KEY_RECENTLY_VIEWED = stringPreferencesKey("dd_recently_viewed_v1")
         private val KEY_GUEST_PULSE_RATINGS = stringPreferencesKey("dd_guest_pulse_ratings_v1")
@@ -73,6 +74,10 @@ class SessionMetadataStore @Inject constructor(
 
     val analyticsConsentFlow: Flow<Boolean> = context.sessionPrefsDataStore.data
         .map { it[KEY_ANALYTICS_CONSENT] ?: true }
+
+    /** The account screen's "Push notifications" switch: whether the background check shows phone notifications. */
+    val phoneAlertsFlow: Flow<Boolean> = context.sessionPrefsDataStore.data
+        .map { it[KEY_PHONE_ALERTS] ?: true }
 
     fun avatarStyleFlow(userId: String?): Flow<String> = context.sessionPrefsDataStore.data
         .map { prefs ->
@@ -118,6 +123,10 @@ class SessionMetadataStore @Inject constructor(
 
     suspend fun setAnalyticsConsent(enabled: Boolean) {
         context.sessionPrefsDataStore.edit { it[KEY_ANALYTICS_CONSENT] = enabled }
+    }
+
+    suspend fun setPhoneAlerts(enabled: Boolean) {
+        context.sessionPrefsDataStore.edit { it[KEY_PHONE_ALERTS] = enabled }
     }
 
     suspend fun getPendingFirstVote(): PendingFirstVote? {

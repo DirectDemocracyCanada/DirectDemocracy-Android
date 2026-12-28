@@ -253,7 +253,8 @@ internal fun MpDetailSheet(
                 // Section Tab Strip
                 item {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(MpProfileTab.entries) { tab ->
+                        // ponytail: Open Ledger hidden until the server has MP expense data (plan: After launch).
+                        items(MpProfileTab.entries.filter { it != MpProfileTab.LEDGER }) { tab ->
                             val selected = tab == activeTab
                             Surface(
                                 onClick = { activeTab = tab },

@@ -28,6 +28,10 @@ object NetworkModule {
         isLenient = true
         coerceInputValues = true
         explicitNulls = false
+        // Send default values (e.g. RegisterRequest.agreedToPolicies = true). Without this
+        // they were silently dropped and the server rejected every sign-up. Nulls are
+        // still left out (explicitNulls = false).
+        encodeDefaults = true
     }
 
     @Provides

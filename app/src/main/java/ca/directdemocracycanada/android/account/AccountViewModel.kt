@@ -32,6 +32,7 @@ data class AccountUiState(
     val stats: UserStats? = null,
     val voteRecords: List<UserVoteRecord> = emptyList(),
     val isLoading: Boolean = false,
+    val emailAlerts: Boolean = true,
     val statusMessage: String? = null,
     val errorMessage: String? = null,
     val resolvedDistrict: PostalCodeDistrictLookup? = null,
@@ -54,6 +55,9 @@ class AccountViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DDAppThemeMode.SYSTEM)
 
     val analyticsConsent: StateFlow<Boolean> = metadataStore.analyticsConsentFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    val phoneAlerts: StateFlow<Boolean> = metadataStore.phoneAlertsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
     private val _uiState = MutableStateFlow(AccountUiState())
@@ -83,6 +87,20 @@ class AccountViewModel @Inject constructor(
                 .onSuccess { stats -> _uiState.update { it.copy(isLoading = false, stats = stats) } }
                 .onFailure { _uiState.update { it.copy(isLoading = false) } }
         }
+        viewModelScope.launch {
+            userCivicRepository.fetchEmailAlertsEnabled()
+                .onSuccess { on -> _uiState.update { it.copy(emailAlerts = on) } }
+        }
+    }
+
+    fun setEmailAlerts(enabled: Boolean) {
+        _uiState.update { it.copy(emailAlerts = enabled) }
+        updateNotificationPrefs(email = enabled, push = null, sms = null)
+    }
+
+    fun setPhoneAlerts(enabled: Boolean) {
+        viewModelScope.launch { metadataStore.setPhoneAlerts(enabled) }
+        updateNotificationPrefs(email = null, push = enabled, sms = null)
     }
 
     fun clearBanner() {
@@ -189,7 +207,7 @@ class AccountViewModel @Inject constructor(
         }
     }
 
-    fun updateNotificationPrefs(email: Boolean, push: Boolean, sms: Boolean) {
+    private fun updateNotificationPrefs(email: Boolean?, push: Boolean?, sms: Boolean?) {
         viewModelScope.launch {
             userCivicRepository.updateNotificationPrefs(email = email, push = push, sms = sms)
                 .onSuccess { _uiState.update { it.copy(statusMessage = "Notification preferences updated.") } }

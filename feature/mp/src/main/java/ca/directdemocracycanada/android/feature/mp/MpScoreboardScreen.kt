@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
@@ -342,13 +341,6 @@ fun MpScoreboardScreen(
                                     title = "Stands & biography",
                                     subtitle = "Verified platform positions and parliamentary role",
                                     onClick = { viewModel.openMp(mp, initialTabIndex = 1) },
-                                )
-                                DDLedgerDivider()
-                                MpBoardActionRow(
-                                    icon = Icons.Default.AccountBalanceWallet,
-                                    title = "Expenses & disclosures",
-                                    subtitle = "House of Commons Open Ledger data",
-                                    onClick = { viewModel.openMp(mp, initialTabIndex = 4) },
                                 )
                             }
                         }
