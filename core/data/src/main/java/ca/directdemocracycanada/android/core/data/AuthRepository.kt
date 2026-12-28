@@ -82,7 +82,8 @@ class AuthRepository @Inject constructor(
         metadataStore.runCacheMigrationIfNeeded()
         val token = tokenStore.getToken()
         if (token.isNullOrBlank()) {
-            _sessionState.value = AuthSessionState.Unauthenticated
+            _sessionState.value =
+                if (metadataStore.isGuest()) AuthSessionState.Guest else AuthSessionState.Unauthenticated
             return
         }
 
@@ -138,6 +139,7 @@ class AuthRepository @Inject constructor(
     fun continueAsGuest() {
         voteStore.clear()
         _sessionState.value = AuthSessionState.Guest
+        scope.launch { metadataStore.setGuest(true) }
     }
 
     suspend fun login(identifier: String, password: String): Result<LoginResult> = runApiCatching {

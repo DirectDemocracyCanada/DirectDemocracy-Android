@@ -148,6 +148,14 @@ Fixed:
   - API usage: tab switches and returning to the app make no calls. Bills (10 min), sessions (24 h) and the brief (30 min) are now saved on the device. A restart within those windows makes 1 call instead of 6, and offline shows the saved copy.
   - Retries: only gateway errors (502/503/504/408), at most twice. No retries offline, on timeouts or on a 500. Before, every failure was retried 3 times, so an outage multiplied API calls 4x and offline screens spun for ~7 s.
   - Offline: Home said "caught up" and Brief said "not available yet"; both now say the app can't reach the server, with Try again.
+- [x] Emulator QA pass (2026-12-28, no physical device):
+  - Random taps (monkey, ~13,000 events): no crashes or freezes. Security scan of the release APK: no keys or test hosts, login token in the Android Keystore, no backups, HTTP logging in debug only; release now also refuses plain http on Android 8.
+  - Rotation keeps state. Process death: guests were sent back to the welcome screen; guest mode is now saved.
+  - Slow network (3 s per response): one vote per tap even when tapped repeatedly, but nothing showed while it sent; the tapped choice now shows with a spinner. A stalled server spun for 30 s before the error; timeouts are now 10 s connect / 15 s read.
+  - Largest system font: tab labels were cut off and "Abstain" wrapped; those short labels now stop growing at 1.3x. Small 360x640 screen and 1.3x font are fine.
+  - Screen reader: every button has a label.
+  - API calls: MP profiles fetched the hidden Open Ledger tab, and startup fetched the streak twice; both removed. Home no longer flashes "0-day streak" before it loads.
+  - Still needs a real phone or Google Play's device tests: speed on a cheap phone.
 
 Still open before wide release:
 - [x] Skippable phone-verification screen right after sign-up (iOS has `MandatoryPhoneVerificationView`; Android only offers it in Account settings).

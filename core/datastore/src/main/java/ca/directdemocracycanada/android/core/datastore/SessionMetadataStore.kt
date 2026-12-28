@@ -53,6 +53,7 @@ class SessionMetadataStore @Inject constructor(
         private val KEY_ANALYTICS_CONSENT = booleanPreferencesKey("dd_analytics_consent")
         private val KEY_PHONE_ALERTS = booleanPreferencesKey("dd_phone_alerts")
         private val KEY_PHONE_PROMPT = booleanPreferencesKey("dd_phone_verify_prompt")
+        private val KEY_GUEST = booleanPreferencesKey("dd_guest_mode")
         private val KEY_PENDING_FIRST_VOTE = stringPreferencesKey("dd_pending_first_vote_v1")
         private val KEY_RECENTLY_VIEWED = stringPreferencesKey("dd_recently_viewed_v1")
         private val KEY_GUEST_PULSE_RATINGS = stringPreferencesKey("dd_guest_pulse_ratings_v1")
@@ -130,6 +131,13 @@ class SessionMetadataStore @Inject constructor(
     val phonePromptPendingFlow: Flow<Boolean> = context.sessionPrefsDataStore.data
         .map { it[KEY_PHONE_PROMPT] ?: false }
 
+    /** "Look around first" survives Android closing the app in the background. */
+    suspend fun isGuest(): Boolean = context.sessionPrefsDataStore.data.map { it[KEY_GUEST] ?: false }.first()
+
+    suspend fun setGuest(guest: Boolean) {
+        context.sessionPrefsDataStore.edit { it[KEY_GUEST] = guest }
+    }
+
     suspend fun setPhonePromptPending(pending: Boolean) {
         context.sessionPrefsDataStore.edit { it[KEY_PHONE_PROMPT] = pending }
     }
@@ -206,6 +214,7 @@ class SessionMetadataStore @Inject constructor(
     suspend fun clearAll() {
         context.sessionPrefsDataStore.edit { prefs ->
             prefs.remove(KEY_CACHED_USER)
+            prefs.remove(KEY_GUEST)
         }
     }
 }
