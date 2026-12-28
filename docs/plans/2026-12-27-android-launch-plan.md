@@ -148,11 +148,11 @@ Still open before wide release:
 ## Phase 5: Release hardening
 
 ### Task 11: Release build
-- [ ] Set `isMinifyEnabled = true` and `isShrinkResources = true`. Add R8 keep rules for kotlinx-serialization `@Serializable` classes and Retrofit interfaces. Smoke-test the minified release build on the emulator (Review Focus 4).
-- [ ] Raise `compileSdk` and `targetSdk` to the level Play Console currently requires for new apps (check Play's target API policy; currently 35, likely 36 required for new apps by now).
-- [ ] Signing: an upload keystore kept outside the repo. Read its passwords from `~/.gradle/gradle.properties` or CI secrets. `./gradlew :app:bundleRelease` produces an `.aab`.
-- [ ] Hide any "Upgrade / Premium" button on Android until Play Billing exists. Play policy doesn't allow pointing users to web payment for digital features.
-- [ ] Split `BillInteractiveBreakdown.kt` and `BillDetailScreen.kt` under 800 lines (move code only, no behavior change).
+- [x] Set `isMinifyEnabled = true` and `isShrinkResources = true`. Retrofit 2.11, kotlinx-serialization 1.7.3 and Hilt ship their own R8 rules; the existing model rules stay. APK 23.6 MB to 4.6 MB. The smoke test found one R8 break (tab detection used `route::class.simpleName`, renamed by R8), now fixed with `hasRoute`.
+- [x] `compileSdk`/`targetSdk` 36 (Play requires Android 16 / API 36 for new apps from 2026-08-31). AGP 8.7.3 to 8.9.3 for API 36 support.
+- [x] Signing reads `keystore.properties` (gitignored) at the repo root. Without it the release build uses the debug key (local testing only; Play rejects it). **Owner:** create the upload key (README "Release signing").
+- [x] Hide any "Upgrade / Premium" button: none exists. "Activate Free Beta Pro" is free, with no payment link.
+- [ ] (Deferred, not a launch blocker) Split `BillInteractiveBreakdown.kt` and `BillDetailScreen.kt` under 800 lines (move code only).
 
 ### Task 12: Play Console setup (owner)
 - [ ] Choose a personal account (closed test with 12 testers for 14 days required) or an organization account (D-U-N-S number, no closed test).

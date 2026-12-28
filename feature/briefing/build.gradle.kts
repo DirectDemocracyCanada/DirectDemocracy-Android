@@ -8,7 +8,7 @@ plugins {
 
 android {
     namespace = "ca.directdemocracycanada.android.feature.briefing"
-    compileSdk = 35
+    compileSdk = 36
     buildToolsVersion = "35.0.0"
 
     defaultConfig { minSdk = 26 }

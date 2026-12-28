@@ -41,6 +41,7 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import ca.directdemocracycanada.android.account.AccountScreen
@@ -231,8 +232,8 @@ private fun MainShell(
     }
 
     val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentRouteName = backStackEntry?.destination?.route.orEmpty()
-    val activeTab = primaryTabs.firstOrNull { currentRouteName.contains(it.route::class.simpleName ?: "") }
+    // hasRoute matches on the serializer's name; class names are renamed by R8 in release builds.
+    val activeTab = primaryTabs.firstOrNull { backStackEntry?.destination?.hasRoute(it.route::class) == true }
     val isPrimaryShell = activeTab != null
     val authedUser = (session as? AuthSessionState.Authenticated)?.user
     val isAuthenticated = authedUser != null
