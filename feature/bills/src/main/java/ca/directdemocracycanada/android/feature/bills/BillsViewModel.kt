@@ -168,6 +168,7 @@ class BillsViewModel @Inject constructor(
                 category = s.selectedCategory,
                 parliamentSession = s.selectedSession,
                 jurisdiction = s.selectedJurisdiction,
+                forceRefresh = isPullRefresh,
             )
                 .onSuccess { list ->
                     _uiState.update { state ->

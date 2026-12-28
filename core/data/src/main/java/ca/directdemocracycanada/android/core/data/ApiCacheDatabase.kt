@@ -15,6 +15,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
@@ -103,6 +104,32 @@ class ApiCacheStore @Inject constructor(
                 source = source,
             ),
         )
+    }
+
+    /**
+     * Serve a saved copy while it is fresh (no network call: saves API usage), otherwise fetch and save.
+     * If the fetch fails (offline, server down) an older copy up to [maxStaleMillis] old is served instead.
+     */
+    suspend fun <T> cachedOrFetch(
+        key: String,
+        serializer: KSerializer<T>,
+        ttlMillis: Long,
+        maxStaleMillis: Long = 7L * 24 * 60 * 60 * 1000,
+        forceRefresh: Boolean = false,
+        nowMillis: Long = System.currentTimeMillis(),
+        fetch: suspend () -> T,
+    ): T {
+        val saved = get(key, serializer, maxStaleMillis, nowMillis)
+        if (!forceRefresh && saved?.freshness == CacheFreshness.FRESH) return saved.value
+        val fresh = try {
+            fetch()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return saved?.value ?: throw e
+        }
+        put(key, fresh, serializer, ttlMillis, source = key.substringBefore(':', key), nowMillis = nowMillis)
+        return fresh
     }
 
     suspend fun delete(key: String) = dao.delete(key)

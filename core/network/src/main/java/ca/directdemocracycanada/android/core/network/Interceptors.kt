@@ -5,6 +5,10 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.Interceptor
 import okhttp3.Response
 import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
 
 /**
  * Attaches the user's JWT bearer token and standard DirectDemocracy Android User-Agent.
@@ -32,17 +36,20 @@ class JwtAuthInterceptor(
 }
 
 /**
- * Exponential backoff retry (1s, 2s, 4s) for transient GET failures (408/500/502/503/504).
- * Deliberately NEVER retries:
+ * Backoff retry (1s, 2s) for transient GET failures: gateway errors (408/502/503/504) and dropped
+ * connections. Deliberately NEVER retries:
  * - HTTP 429 (rate-limit windows are 10-15 minutes; retrying burns the remaining quota)
+ * - HTTP 500 (a server bug answers the same way again; retrying only multiplies the load)
+ * - No network / DNS failure / refused connection (offline: fail at once so the screen can say so)
+ * - Timeouts (a slow server gets slower if every client repeats the request)
  * - Non-GET methods such as POST /votes (ballot integrity: never double-submit a vote)
  */
 class SafeRetryInterceptor(
-    private val maxRetries: Int = 3,
+    private val maxRetries: Int = 2,
     private val baseDelayMillis: Long = 1_000L,
 ) : Interceptor {
 
-    private val retryableCodes = setOf(408, 500, 502, 503, 504)
+    private val retryableCodes = setOf(408, 502, 503, 504)
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
@@ -60,6 +67,7 @@ class SafeRetryInterceptor(
                 }
                 response.close()
             } catch (e: IOException) {
+                if (e is UnknownHostException || e is ConnectException || e is SocketTimeoutException || e is SSLException) throw e
                 lastException = e
                 if (attempt == maxRetries) throw e
             }

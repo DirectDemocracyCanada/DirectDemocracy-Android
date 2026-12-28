@@ -7,13 +7,13 @@ import ca.directdemocracycanada.android.core.model.BillJurisdiction
 import ca.directdemocracycanada.android.core.model.DailyActionPayload
 import ca.directdemocracycanada.android.core.model.IntelDigest
 import ca.directdemocracycanada.android.core.model.StreakPayload
-import ca.directdemocracycanada.android.core.network.BriefingApi
 import ca.directdemocracycanada.android.core.network.InflightCoalescer
 import ca.directdemocracycanada.android.core.network.UserCivicApi
 import ca.directdemocracycanada.android.core.network.VotesApi
 import ca.directdemocracycanada.android.core.network.runApiCatching
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import ca.directdemocracycanada.android.core.network.ApiException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -23,13 +23,15 @@ data class HomeBootstrapData(
     val upcomingVotes: List<ApiVote>,
     val provincialUpcomingVotes: List<ApiVote> = emptyList(),
     val intelDigest: IntelDigest? = null,
+    /** Set when today's votes couldn't be loaded because the phone is offline / the server is unreachable. */
+    val offlineMessage: String? = null,
 )
 
 @Singleton
 class HomeRepository @Inject constructor(
     private val userCivicApi: UserCivicApi,
     private val votesApi: VotesApi,
-    private val briefingApi: BriefingApi,
+    private val briefingRepository: BriefingRepository,
     private val coalescer: InflightCoalescer,
     private val voteStore: CivicVoteStore,
     private val analytics: AnalyticsTracker,
@@ -62,10 +64,7 @@ class HomeRepository @Inject constructor(
         action
     }
 
-    suspend fun fetchIntelQuietly(): IntelDigest? =
-        runApiCatching {
-            coalescer.run("GET:/briefing/intel") { briefingApi.fetchIntelDigest().data }
-        }.getOrNull()
+    suspend fun fetchIntelQuietly(): IntelDigest? = briefingRepository.fetchIntel().getOrNull()
 
     /**
      * Fetches Home bootstrap feeds concurrently (federal + user's synced province + intel digest + streak/daily action).
@@ -76,7 +75,9 @@ class HomeRepository @Inject constructor(
         postalCode: String? = null,
     ): HomeBootstrapData = coroutineScope {
         val provincialJurisdiction = BillJurisdiction.provinceLegislature(province, postalCode)
-        val federalDeferred = async { fetchUpcomingVotes(BillJurisdiction.FEDERAL).getOrDefault(emptyList()) }
+        val federalResult = async { fetchUpcomingVotes(BillJurisdiction.FEDERAL) }
+        val federalDeferred = async { federalResult.await().getOrDefault(emptyList()) }
+        val offlineMessage = async { (federalResult.await().exceptionOrNull() as? ApiException.NetworkError)?.message }
         val provincialDeferred = async {
             if (provincialJurisdiction != null) {
                 fetchUpcomingVotes(provincialJurisdiction).getOrDefault(emptyList())
@@ -93,6 +94,7 @@ class HomeRepository @Inject constructor(
                 upcomingVotes = federalDeferred.await(),
                 provincialUpcomingVotes = provincialDeferred.await(),
                 intelDigest = intelDeferred.await(),
+                offlineMessage = offlineMessage.await(),
             )
         }
         val streakDeferred = async { fetchStreak().getOrNull() }
@@ -103,6 +105,7 @@ class HomeRepository @Inject constructor(
             upcomingVotes = federalDeferred.await(),
             provincialUpcomingVotes = provincialDeferred.await(),
             intelDigest = intelDeferred.await(),
+            offlineMessage = offlineMessage.await(),
         )
     }
 }

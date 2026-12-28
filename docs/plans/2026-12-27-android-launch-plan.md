@@ -142,6 +142,13 @@ Fixed:
 
 - [x] The map looked stretched (Mercator) and opened on all of Canada. Now Lambert conformal conic (StatCan's projection), opening on the user's province: from their riding when signed in, otherwise from approximate location (asked once), Ontario by default.
 
+- [x] Performance and robustness pass (2026-12-28, release build on the emulator):
+  - Startup 120-200 ms. Scrolling on Home, Bills, Brief and MPs holds 60 fps (3-4% slow frames).
+  - Map panning while zoomed out dropped to ~20 fps (45% slow frames). Fixed by caching the riding shapes and drawing fills without anti-aliasing: now 4%.
+  - API usage: tab switches and returning to the app make no calls. Bills (10 min), sessions (24 h) and the brief (30 min) are now saved on the device. A restart within those windows makes 1 call instead of 6, and offline shows the saved copy.
+  - Retries: only gateway errors (502/503/504/408), at most twice. No retries offline, on timeouts or on a 500. Before, every failure was retried 3 times, so an outage multiplied API calls 4x and offline screens spun for ~7 s.
+  - Offline: Home said "caught up" and Brief said "not available yet"; both now say the app can't reach the server, with Try again.
+
 Still open before wide release:
 - [x] Skippable phone-verification screen right after sign-up (iOS has `MandatoryPhoneVerificationView`; Android only offers it in Account settings).
 - [x] Bills and MPs each show two search buttons (header + in-page): top-bar search hidden on those tabs.

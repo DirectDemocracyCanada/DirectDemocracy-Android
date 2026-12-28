@@ -61,6 +61,8 @@ data class HomeUiState(
     val isRefreshing: Boolean = false,
     val isVoting: Boolean = false,
     val errorMessage: String? = null,
+    /** Today's votes couldn't load (offline): show a retry card, not "caught up". */
+    val offlineMessage: String? = null,
     val celebration: ActionCelebration? = null,
 )
 
@@ -261,6 +263,7 @@ class HomeViewModel @Inject constructor(
                         streak = data.streak,
                         dailyAction = data.dailyAction,
                         houseStories = houseStories,
+                        offlineMessage = data.offlineMessage,
                     ),
                     dailyAction = data.dailyAction,
                     federalUpcoming = data.upcomingVotes,

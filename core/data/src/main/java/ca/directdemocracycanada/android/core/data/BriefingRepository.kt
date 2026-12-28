@@ -44,25 +44,34 @@ data class FederalFinanceDashboardData(
 class BriefingRepository @Inject constructor(
     private val briefingApi: BriefingApi,
     private val coalescer: InflightCoalescer,
+    private val apiCacheStore: ApiCacheStore,
 ) {
-    suspend fun fetchTodayBundle(): Result<BriefingBundle> = runApiCatching {
+    /** Saved for 30 minutes (the brief is written once a day); pull-to-refresh forces a fetch. */
+    suspend fun fetchTodayBundle(forceRefresh: Boolean = false): Result<BriefingBundle> = runApiCatching {
         coroutineScope {
             val dailyDeferred = async {
                 runApiCatching {
-                    coalescer.run("GET:/briefing/today") { briefingApi.fetchBriefingToday().data }
-                }.getOrNull()
+                    apiCacheStore.cachedOrFetch("GET:/briefing/today", DailyBriefingData.serializer(), BRIEF_TTL_MS, forceRefresh = forceRefresh) {
+                        coalescer.run("GET:/briefing/today") { briefingApi.fetchBriefingToday().data } ?: error("no brief")
+                    }
+                }
             }
-            val intelDeferred = async {
-                runApiCatching {
-                    coalescer.run("GET:/briefing/intel") { briefingApi.fetchIntelDigest().data }
-                }.getOrNull()
-            }
+            val intelDeferred = async { fetchIntel(forceRefresh) }
             val daily = dailyDeferred.await()
             val intel = intelDeferred.await()
-            if (daily == null && intel == null) {
+            if (daily.isFailure && intel.isFailure) {
+                // Offline: say so, rather than claiming the brief isn't written yet.
+                (daily.exceptionOrNull() as? ApiException.NetworkError)?.let { throw it }
                 throw IllegalStateException("Today's briefing is not available yet.")
             }
-            BriefingBundle(daily = daily, intel = intel)
+            BriefingBundle(daily = daily.getOrNull(), intel = intel.getOrNull())
+        }
+    }
+
+    /** The day's news digest; shared by Home and the Brief tab through one saved copy. */
+    suspend fun fetchIntel(forceRefresh: Boolean = false): Result<IntelDigest> = runApiCatching {
+        apiCacheStore.cachedOrFetch("GET:/briefing/intel", IntelDigest.serializer(), BRIEF_TTL_MS, forceRefresh = forceRefresh) {
+            coalescer.run("GET:/briefing/intel") { briefingApi.fetchIntelDigest().data } ?: error("no digest")
         }
     }
 
@@ -124,3 +133,5 @@ class BriefingRepository @Inject constructor(
         }
     }
 }
+
+private const val BRIEF_TTL_MS = 30L * 60 * 1000
