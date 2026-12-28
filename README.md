@@ -46,6 +46,26 @@ Multi-module Gradle project:
 ./gradlew :app:assembleDebug
 ```
 
+## Release signing
+
+Play Console uses Play App Signing: Google holds the app signing key, you sign uploads with an **upload key**. Create it once and keep it (and its password) outside the repo, backed up. A lost upload key can be reset through Play support, but it takes days.
+
+```bash
+keytool -genkeypair -v -keystore ~/keys/dd-upload.jks -alias upload \
+  -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Then create `keystore.properties` in the repo root (gitignored):
+
+```properties
+storeFile=/Users/you/keys/dd-upload.jks
+storePassword=...
+keyAlias=upload
+keyPassword=...
+```
+
+`./gradlew :app:bundleRelease` writes `app/build/outputs/bundle/release/app-release.aab`, the file to upload. Without `keystore.properties` the release build is signed with the debug key: fine for testing a shrunk build locally, rejected by Play.
+
 ## Privacy & Security
 
 Local configuration (`local.properties`), signing keystores (`*.jks`, `*.keystore`), and `.env` files are git-ignored and must never be committed.
