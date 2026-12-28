@@ -49,6 +49,7 @@ import ca.directdemocracycanada.android.core.designsystem.DDCard
 import ca.directdemocracycanada.android.core.designsystem.DDChunkyButton
 import ca.directdemocracycanada.android.core.designsystem.DDPillBadge
 import ca.directdemocracycanada.android.core.designsystem.DDTheme
+import ca.directdemocracycanada.android.core.designsystem.DDSecondaryButton
 import ca.directdemocracycanada.android.core.model.StreakPayload
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -189,6 +190,15 @@ fun HomeScreen(
                                         }
                                     },
                                 )
+                            }
+
+                            state.offlineMessage != null -> {
+                                DDCard(borderColor = colors.red.copy(alpha = 0.45f)) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Text(text = state.offlineMessage!!, style = DDTheme.typography.body, color = colors.red)
+                                        DDSecondaryButton(text = "Try again", onClick = { viewModel.refresh() })
+                                    }
+                                }
                             }
 
                             else -> {

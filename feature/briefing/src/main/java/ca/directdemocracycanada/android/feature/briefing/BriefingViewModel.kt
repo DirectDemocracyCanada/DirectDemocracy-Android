@@ -88,7 +88,7 @@ class BriefingViewModel @Inject constructor(
                     isPremium = user?.isPremium == true,
                 )
             }
-            briefingRepository.fetchTodayBundle()
+            briefingRepository.fetchTodayBundle(forceRefresh = isPullRefresh)
                 .onSuccess { bundle -> _uiState.update { it.copy(isLoading = false, isRefreshing = false, bundle = bundle) } }
                 .onFailure { e -> _uiState.update { it.copy(isLoading = false, isRefreshing = false, errorMessage = e.message) } }
 

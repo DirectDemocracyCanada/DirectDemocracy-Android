@@ -21,6 +21,7 @@ import ca.directdemocracycanada.android.core.network.BillsApi
 import ca.directdemocracycanada.android.core.network.InflightCoalescer
 import ca.directdemocracycanada.android.core.network.VotesApi
 import ca.directdemocracycanada.android.core.network.runApiCatching
+import kotlinx.serialization.builtins.ListSerializer
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -32,6 +33,7 @@ class BillsRepository @Inject constructor(
     private val voteStore: CivicVoteStore,
     private val analytics: AnalyticsTracker,
     private val metadataStore: SessionMetadataStore,
+    private val apiCacheStore: ApiCacheStore,
 ) {
     suspend fun fetchBills(
         page: Int = 1,
@@ -42,12 +44,13 @@ class BillsRepository @Inject constructor(
         category: String? = null,
         parliamentSession: String? = null,
         jurisdiction: BillJurisdiction = BillJurisdiction.FEDERAL,
+        forceRefresh: Boolean = false,
     ): Result<List<ApiBill>> = runApiCatching {
         val cleanSearch = search?.trim()?.ifBlank { null }
         val cleanSession = parliamentSession?.trim()?.ifBlank { null }
         val jur = jurisdiction.apiCode
         val key = "GET:/bills:$page:$limit:$cleanSearch:$status:$type:$category:$cleanSession:$jur"
-        coalescer.run(key) {
+        val load: suspend () -> List<ApiBill> = { coalescer.run(key) {
             val res = billsApi.fetchBills(
                 page = page,
                 limit = limit,
@@ -59,14 +62,19 @@ class BillsRepository @Inject constructor(
                 jurisdiction = jur,
             )
             res.data?.bills.orEmpty()
-        }
+        } }
+        // Searches aren't saved; list pages are, for 10 minutes (bills sync from Parliament once a day).
+        if (cleanSearch != null) load()
+        else apiCacheStore.cachedOrFetch(key, ListSerializer(ApiBill.serializer()), BILLS_TTL_MS, forceRefresh = forceRefresh, fetch = load)
     }
 
     suspend fun fetchBillSessions(jurisdiction: BillJurisdiction): Result<BillSessionsData> = runApiCatching {
         val code = jurisdiction.apiCode ?: "federal"
-        coalescer.run("GET:/bills/sessions:$code") {
-            billsApi.fetchBillSessions(code).data
-                ?: throw ApiException.ServerError(404, "No sessions available.")
+        apiCacheStore.cachedOrFetch("GET:/bills/sessions:$code", BillSessionsData.serializer(), SESSIONS_TTL_MS) {
+            coalescer.run("GET:/bills/sessions:$code") {
+                billsApi.fetchBillSessions(code).data
+                    ?: throw ApiException.ServerError(404, "No sessions available.")
+            }
         }
     }
 
@@ -220,3 +228,6 @@ class BillsRepository @Inject constructor(
  */
 internal fun keepHeldVoteAfter(result: Result<Unit>): Boolean =
     result.exceptionOrNull() is ApiException.NetworkError
+
+private const val BILLS_TTL_MS = 10L * 60 * 1000
+private const val SESSIONS_TTL_MS = 24L * 60 * 60 * 1000

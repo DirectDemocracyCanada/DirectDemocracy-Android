@@ -61,6 +61,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.onSizeChanged
@@ -346,6 +349,23 @@ fun CanadaMapScreen(
                 } else {
                     val strokeCol = if (colors.isDark) Color(0xFF1F2937) else Color.White
                     val highlightCol = colors.brandPurple
+                    // Built once (map coordinates) and recoloured only when data/mode change; panning just
+                    // moves the canvas. Rebuilding 343 ridings' paths every frame made panning lag.
+                    val ridingPaths = remember(geometry) {
+                        geometry.ridings.map { riding ->
+                            riding.rings.map { ring ->
+                                Path().apply {
+                                    ring.forEachIndexed { idx, pt -> if (idx == 0) moveTo(pt.x, pt.y) else lineTo(pt.x, pt.y) }
+                                    close()
+                                }
+                            }
+                        }
+                    }
+                    val ridingFills = remember(geometry, state.mode, state.districtDataByNormKey, state.pulseByNormKey) {
+                        geometry.ridings.map { ridingFillColor(it, state) }
+                    }
+                    val fillPaint = remember { Paint().apply { isAntiAlias = false } }
+                    val selectedIndex = geometry.ridings.indexOfFirst { it.name == state.selectedRiding?.name }
 
                     Canvas(
                         modifier = Modifier
@@ -374,30 +394,27 @@ fun CanadaMapScreen(
                         val effScale = baseScale * scale
                         val baseOffX = (size.width - mapW * baseScale) / 2f
                         val baseOffY = (size.height - mapH * baseScale) / 2f
-
-                        fun toScreenX(mx: Float): Float =
-                            ((mx - geometry.minX) * baseScale + baseOffX - size.width / 2f) * scale + size.width / 2f + pan.x
-
-                        fun toScreenY(my: Float): Float =
-                            ((my - geometry.minY) * baseScale + baseOffY - size.height / 2f) * scale + size.height / 2f + pan.y
-
-                        for (riding in geometry.ridings) {
-                            val fill = ridingFillColor(riding, state)
-                            val isSelected = riding.name == state.selectedRiding?.name
-                            for (ring in riding.rings) {
-                                val path = Path()
-                                ring.forEachIndexed { idx, pt ->
-                                    val sx = toScreenX(pt.x)
-                                    val sy = toScreenY(pt.y)
-                                    if (idx == 0) path.moveTo(sx, sy) else path.lineTo(sx, sy)
+                        // screen = map * effScale + t: same mapping as screenToMap, as one canvas transform.
+                        val tx = (baseOffX - geometry.minX * baseScale - size.width / 2f) * scale + size.width / 2f + pan.x
+                        val ty = (baseOffY - geometry.minY * baseScale - size.height / 2f) * scale + size.height / 2f + pan.y
+                        // Width 0 = 1px hairline: far cheaper to draw than a scaled stroke; thicker once zoomed in.
+                        val outline = if (scale < 2f) 0f else 1.4f / effScale
+                        withTransform({
+                            translate(tx, ty)
+                            scale(effScale, effScale, pivot = Offset.Zero)
+                        }) {
+                            // Fills without anti-aliasing (much cheaper on the GPU); the outlines cover the edges.
+                            drawIntoCanvas { canvas ->
+                                ridingPaths.forEachIndexed { i, paths ->
+                                    fillPaint.color = ridingFills[i]
+                                    for (path in paths) canvas.drawPath(path, fillPaint)
                                 }
-                                path.close()
-                                drawPath(path, color = fill)
-                                drawPath(
-                                    path,
-                                    color = if (isSelected) highlightCol else strokeCol,
-                                    style = Stroke(width = if (isSelected) 3.2f else (0.7f * (effScale / baseScale).coerceAtMost(2f))),
-                                )
+                            }
+                            ridingPaths.forEach { paths ->
+                                for (path in paths) drawPath(path, color = strokeCol, style = Stroke(width = outline))
+                            }
+                            selectedIndex.takeIf { it >= 0 }?.let { i ->
+                                for (path in ridingPaths[i]) drawPath(path, color = highlightCol, style = Stroke(width = 3.2f / effScale))
                             }
                         }
                     }

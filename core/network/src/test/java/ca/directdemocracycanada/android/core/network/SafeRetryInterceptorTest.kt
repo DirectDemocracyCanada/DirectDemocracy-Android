@@ -9,6 +9,11 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.Assert.fail
+import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.concurrent.atomic.AtomicInteger
 
 class SafeRetryInterceptorTest {
@@ -84,6 +89,47 @@ class SafeRetryInterceptorTest {
         val req = Request.Builder().url("https://api.directdemocracycanada.ca/bills").get().build()
         val res = client.newCall(req).execute()
         assertEquals(200, res.code)
+        assertEquals(3, attempts.get())
+    }
+
+    private fun countingClient(attempts: AtomicInteger, answer: (Request) -> Response) = OkHttpClient.Builder()
+        .addInterceptor(SafeRetryInterceptor(baseDelayMillis = 1L))
+        .addInterceptor { chain -> attempts.incrementAndGet(); answer(chain.request()) }
+        .build()
+
+    private val get = Request.Builder().url("https://api.directdemocracycanada.ca/bills").get().build()
+
+    private fun respond(req: Request, code: Int) = Response.Builder()
+        .request(req).protocol(Protocol.HTTP_1_1).code(code).message("x")
+        .body("{}".toResponseBody("application/json".toMediaType())).build()
+
+    @Test
+    fun `offline fails at once instead of retrying`() {
+        for (offline in listOf(UnknownHostException("no dns"), ConnectException("refused"), SocketTimeoutException("slow"))) {
+            val attempts = AtomicInteger(0)
+            val client = countingClient(attempts) { throw offline }
+            try {
+                client.newCall(get).execute()
+                fail("expected ${offline::class.simpleName}")
+            } catch (_: IOException) {
+            }
+            assertEquals("${offline::class.simpleName} is not retried", 1, attempts.get())
+        }
+    }
+
+    @Test
+    fun `server errors from a bug (500) are not retried`() {
+        val attempts = AtomicInteger(0)
+        val res = countingClient(attempts) { respond(it, 500) }.newCall(get).execute()
+        assertEquals(500, res.code)
+        assertEquals(1, attempts.get())
+    }
+
+    @Test
+    fun `an outage costs at most three calls by default`() {
+        val attempts = AtomicInteger(0)
+        val res = countingClient(attempts) { respond(it, 503) }.newCall(get).execute()
+        assertEquals(503, res.code)
         assertEquals(3, attempts.get())
     }
 }
