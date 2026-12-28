@@ -4,6 +4,7 @@ import android.app.Application
 import ca.directdemocracycanada.android.core.analytics.AnalyticsTracker
 import ca.directdemocracycanada.android.core.datastore.SessionMetadataStore
 import ca.directdemocracycanada.android.core.network.BackendAnalyticsSink
+import ca.directdemocracycanada.android.notifications.NotificationCheckWorker
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +23,7 @@ class DirectDemocracyApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         analyticsTracker.sink = backendAnalyticsSink
+        NotificationCheckWorker.schedule(this)
         appScope.launch {
             sessionMetadataStore.analyticsConsentFlow.collect { enabled ->
                 backendAnalyticsSink.isEnabled = enabled

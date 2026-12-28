@@ -1,5 +1,6 @@
 package ca.directdemocracycanada.android
 
+import ca.directdemocracycanada.android.notifications.AskForNotificationsOnce
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -229,6 +230,7 @@ private fun MainShell(
     val isPrimaryShell = activeTab != null
     val authedUser = (session as? AuthSessionState.Authenticated)?.user
     val isAuthenticated = authedUser != null
+    AskForNotificationsOnce(enabled = isAuthenticated)
     val isDarkBandTab = activeTab != null
     val useDarkStatusBarIcons = !(isDarkBandTab || colors.isDark)
     SystemBarAppearance(darkIcons = useDarkStatusBarIcons)
