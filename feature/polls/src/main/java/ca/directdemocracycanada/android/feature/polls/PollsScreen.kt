@@ -380,7 +380,7 @@ fun PollsScreen(
                                                 type = "text/plain"
                                                 putExtra(
                                                     Intent.EXTRA_TEXT,
-                                                    "Daily Pulse on DirectDemocracy Canada:\n\"${topic.question}\"\nhttps://directdemocracycanada.ca/polls",
+                                                    "Daily Pulse on DirectDemocracy Canada:\n\"${topic.question}\"\nhttps://www.directdemocracycanada.ca/polls",
                                                 )
                                             }
                                             context.startActivity(Intent.createChooser(shareIntent, "Share Poll"))

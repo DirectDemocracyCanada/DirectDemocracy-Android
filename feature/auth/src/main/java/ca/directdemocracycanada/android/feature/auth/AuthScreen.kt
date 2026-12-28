@@ -410,7 +410,7 @@ private fun BrandedAuthFormScreen(
                                     fontWeight = FontWeight.SemiBold,
                                     textDecoration = TextDecoration.Underline,
                                     modifier = Modifier.clickable {
-                                        runCatching { uriHandler.openUri("https://directdemocracycanada.ca/terms") }
+                                        runCatching { uriHandler.openUri("https://www.directdemocracycanada.ca/terms") }
                                     },
                                 )
                                 Text(" & ", fontSize = 11.sp, color = colors.textSecondary)
@@ -421,7 +421,7 @@ private fun BrandedAuthFormScreen(
                                     fontWeight = FontWeight.SemiBold,
                                     textDecoration = TextDecoration.Underline,
                                     modifier = Modifier.clickable {
-                                        runCatching { uriHandler.openUri("https://directdemocracycanada.ca/privacy") }
+                                        runCatching { uriHandler.openUri("https://www.directdemocracycanada.ca/privacy") }
                                     },
                                 )
                             }

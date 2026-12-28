@@ -263,7 +263,7 @@ internal fun BriefShareSheet(
                         append("DirectDemocracy Canada — Daily Brief ($dateLabel)\n\n")
                         append("$headline\n\n")
                         takeaways.take(3).forEachIndexed { i, b -> append("${i + 1}. $b\n") }
-                        append("\nRead more at https://directdemocracycanada.ca/briefing")
+                        append("\nRead more at https://www.directdemocracycanada.ca/briefing")
                     }
                     val intent = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"

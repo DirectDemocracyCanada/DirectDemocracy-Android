@@ -1,5 +1,6 @@
 package ca.directdemocracycanada.android.feature.mp
 
+import ca.directdemocracycanada.android.core.model.slugifyMp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ca.directdemocracycanada.android.core.data.AuthRepository
@@ -175,6 +176,7 @@ class MpScoreboardViewModel @Inject constructor(
         if (target.isBlank()) return
         val existing = _uiState.value.allMps
         val match = existing.firstOrNull { it.name.equals(target, ignoreCase = true) }
+            ?: existing.firstOrNull { slugifyMp(it.name) == target }
             ?: existing.firstOrNull { it.name.contains(target, ignoreCase = true) }
         if (match != null) {
             pendingMpLookupName = null
@@ -215,6 +217,7 @@ class MpScoreboardViewModel @Inject constructor(
                     pendingMpLookupName?.let { pending ->
                         pendingMpLookupName = null
                         val found = list.firstOrNull { it.name.equals(pending, ignoreCase = true) }
+                            ?: list.firstOrNull { slugifyMp(it.name) == pending }
                             ?: list.firstOrNull { it.name.contains(pending, ignoreCase = true) }
                         if (found != null) openMp(found)
                     }

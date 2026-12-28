@@ -245,41 +245,30 @@ private fun MainShell(
         }
     }
 
-    fun handleAppLink(rawLink: String) {
-        val normalized = rawLink.trim().lowercase()
-        when {
-            normalized.contains("/bills/") -> {
-                val after = rawLink.substringAfter("/bills/")
-                val pathPart = after.substringBefore("?").trim('/')
-                val querySession = after.substringAfter("session=", missingDelimiterValue = "")
-                    .substringBefore("&")
-                    .ifBlank { null }
-                val parts = pathPart.split('/').filter { it.isNotBlank() }
-                val (billId, sessionPart) = when {
-                    parts.size >= 2 -> parts[1] to (querySession ?: parts[0])
-                    parts.size == 1 -> parts[0] to querySession
-                    else -> "" to null
-                }
-                if (billId.isNotBlank()) navController.navigate(BillDetailRoute(billId, sessionPart))
+    fun handleAppLink(path: String, session: String?) {
+        when (val link = parseAppLink(path, session)) {
+            AppLink.Home -> navigateToTab(primaryTabs[0])
+            AppLink.Bills -> navigateToTab(primaryTabs[1])
+            AppLink.Brief -> navigateToTab(primaryTabs[2])
+            AppLink.Mps -> navigateToTab(primaryTabs[3])
+            AppLink.Polls -> navController.navigate(PollsRoute)
+            AppLink.Initiatives -> navController.navigate(InitiativesRoute)
+            is AppLink.Bill -> navController.navigate(BillDetailRoute(link.id, link.session))
+            is AppLink.Mp -> {
+                openMpNameExternal = link.slug
+                navigateToTab(primaryTabs[3])
             }
-            normalized.contains("/bills") || normalized.endsWith("bills") -> navigateToTab(primaryTabs[1])
-            normalized.contains("/brief") || normalized.contains("briefing") -> navigateToTab(primaryTabs[2])
-            normalized.contains("/mp") || normalized.contains("score") -> navigateToTab(primaryTabs[3])
-            normalized.contains("/poll") -> navController.navigate(PollsRoute)
-            normalized.contains("/initiative") -> navController.navigate(InitiativesRoute)
-            normalized.contains("/map") -> navController.navigate(CanadaMapRoute())
-            normalized.contains("/account") || normalized.contains("/profile") -> navController.navigate(AccountRoute("progress"))
-            normalized.contains("/home") -> navigateToTab(primaryTabs[0])
+            is AppLink.Map -> navController.navigate(CanadaMapRoute(link.riding))
+            is AppLink.Account -> navController.navigate(AccountRoute(link.tab))
+            null -> Unit
         }
     }
 
     LaunchedEffect(pendingDeepLinkUri) {
         val uri = pendingDeepLinkUri ?: return@LaunchedEffect
-        val target = buildString {
-            uri.host?.let { if (it != "directdemocracycanada.ca" && it != "www.directdemocracycanada.ca") append("/$it") }
-            uri.path?.let { append(it) }
-        }
-        handleAppLink(target.ifBlank { uri.toString() })
+        // directdemocracy://polls puts "polls" in the host; website links put it in the path.
+        val path = if (uri.scheme == "directdemocracy") "/${uri.host.orEmpty()}${uri.path.orEmpty()}" else uri.path.orEmpty()
+        handleAppLink(path, uri.getQueryParameter("session"))
         onDeepLinkConsumed()
     }
 
@@ -503,7 +492,8 @@ private fun MainShell(
                 if (!notification.isRead) onMarkNotificationRead(notification.id)
                 notification.link?.takeIf { it.isNotBlank() }?.let { link ->
                     showNotificationsSheet = false
-                    handleAppLink(link)
+                    val uri = Uri.parse(link)
+                    handleAppLink(uri.path.orEmpty(), uri.getQueryParameter("session"))
                 }
             },
             onMarkAllRead = onMarkAllNotificationsRead,

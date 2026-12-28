@@ -201,7 +201,7 @@ fun AccountScreen(
                 item {
                     DDCard(cornerRadius = 18.dp, contentPadding = PaddingValues(0.dp)) {
                         SettingsRow(Icons.Default.Notifications, "Terms & Privacy Policy", "directdemocracycanada.ca") {
-                            runCatching { uriHandler.openUri("https://directdemocracycanada.ca/privacy") }
+                            runCatching { uriHandler.openUri("https://www.directdemocracycanada.ca/privacy") }
                         }
                     }
                 }
@@ -518,7 +518,7 @@ fun AccountScreen(
                             SettingsRow(Icons.AutoMirrored.Filled.HelpOutline, "Transparency & Beta Feedback", "Sources, methodology & bug reports") { showFeedbackSheet = true }
                             HorizontalDivider(color = colors.borderSubtle, modifier = Modifier.padding(horizontal = 16.dp))
                             SettingsRow(Icons.Default.Notifications, "Terms & Privacy Policy", "directdemocracycanada.ca") {
-                                runCatching { uriHandler.openUri("https://directdemocracycanada.ca/privacy") }
+                                runCatching { uriHandler.openUri("https://www.directdemocracycanada.ca/privacy") }
                             }
                             HorizontalDivider(color = colors.borderSubtle, modifier = Modifier.padding(horizontal = 16.dp))
                             SettingsRow(Icons.Default.DeleteOutline, "Data Management", "Clear AI summaries or delete account") { showDataSheet = true }
