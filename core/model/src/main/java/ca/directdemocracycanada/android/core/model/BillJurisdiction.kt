@@ -93,6 +93,16 @@ enum class BillJurisdiction(
         affectsLine = "Affects people in Quebec",
         officialSourceName = "assnat.qc.ca — National Assembly of Québec",
         tintHex = 0xFFFF2D55,
+    ),
+    NEW_BRUNSWICK(
+        apiCode = "nb",
+        label = "New Brunswick",
+        fullName = "New Brunswick",
+        placeName = "New Brunswick",
+        houseName = "Fredericton",
+        affectsLine = "Affects people in New Brunswick",
+        officialSourceName = "legnb.ca — Legislative Assembly of New Brunswick",
+        tintHex = 0xFF00C7BE,
     );
 
     val bandTitle: String get() = label.uppercase()
@@ -104,6 +114,7 @@ enum class BillJurisdiction(
         fun of(billNumber: String?): BillJurisdiction {
             val n = billNumber?.trim().orEmpty()
             return when {
+                n.startsWith("NB Bill ", ignoreCase = true) -> NEW_BRUNSWICK
                 n.startsWith("QC Bill ", ignoreCase = true) -> QUEBEC
                 n.startsWith("NL Bill ", ignoreCase = true) -> NEWFOUNDLAND_AND_LABRADOR
                 n.startsWith("SK Bill ", ignoreCase = true) -> SASKATCHEWAN
@@ -125,6 +136,7 @@ enum class BillJurisdiction(
                 n.startsWith("SK Bill ", ignoreCase = true) ||
                 n.startsWith("NL Bill ", ignoreCase = true) ||
                 n.startsWith("QC Bill ", ignoreCase = true) ||
+                n.startsWith("NB Bill ", ignoreCase = true) ||
                 n.startsWith("ON Bill ", ignoreCase = true)
             return if (alreadyPrefixed) n else "Bill $n"
         }
@@ -139,6 +151,7 @@ enum class BillJurisdiction(
                 p == "sk" || p.contains("saskatchewan") -> return SASKATCHEWAN
                 p == "nl" || p.contains("newfoundland") -> return NEWFOUNDLAND_AND_LABRADOR
                 p == "qc" || p.contains("quebec") || p.contains("québec") -> return QUEBEC
+                p == "nb" || p.contains("new brunswick") -> return NEW_BRUNSWICK
             }
             val firstChar = postalCode?.trim()?.uppercase()?.firstOrNull() ?: return null
             return when (firstChar) {
@@ -149,6 +162,7 @@ enum class BillJurisdiction(
                 'S' -> SASKATCHEWAN
                 'A' -> NEWFOUNDLAND_AND_LABRADOR
                 'G', 'H', 'J' -> QUEBEC
+                'E' -> NEW_BRUNSWICK
                 else -> null
             }
         }
