@@ -7,6 +7,7 @@ import ca.directdemocracycanada.android.core.model.BillJurisdiction
 import ca.directdemocracycanada.android.core.model.DailyActionPayload
 import ca.directdemocracycanada.android.core.model.IntelDigest
 import ca.directdemocracycanada.android.core.model.StreakPayload
+import ca.directdemocracycanada.android.core.model.UpdateTimezoneBody
 import ca.directdemocracycanada.android.core.network.InflightCoalescer
 import ca.directdemocracycanada.android.core.network.UserCivicApi
 import ca.directdemocracycanada.android.core.network.VotesApi
@@ -45,7 +46,19 @@ class HomeRepository @Inject constructor(
         }
 
     suspend fun fetchStreak(): Result<StreakPayload?> = runApiCatching {
-        userCivicApi.fetchStreak().data
+        userCivicApi.fetchStreak().data?.also { syncTimezone(it.timezone) }
+    }
+
+    // The server counts "today" (streaks, daily act) in the user's saved time zone and
+    // defaults to Toronto, so a BC vote at 9:30 pm landed on the next day. Send the
+    // phone's zone when it differs; at most once per app run.
+    @Volatile private var timezoneSent: String? = null
+
+    private suspend fun syncTimezone(serverTz: String?) {
+        val tz = java.util.TimeZone.getDefault().id
+        if (tz == serverTz || tz == timezoneSent) return
+        timezoneSent = tz
+        runCatching { userCivicApi.updateTimezone(UpdateTimezoneBody(tz)) }
     }
 
     suspend fun fetchDailyAction(): Result<DailyActionPayload?> = runApiCatching {

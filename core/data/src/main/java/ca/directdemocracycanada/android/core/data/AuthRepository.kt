@@ -229,7 +229,7 @@ class AuthRepository @Inject constructor(
     }
 
     suspend fun lookupDistrictByPostalCode(postalCode: String): Result<PostalCodeDistrictLookup?> = runApiCatching {
-        val cleaned = postalCode.replace(" ", "").uppercase().trim()
+        val cleaned = postalCode.filter { it.isLetterOrDigit() }.uppercase()
         val regex = Regex("^[A-Z][0-9][A-Z][0-9][A-Z][0-9]$")
         if (!regex.matches(cleaned)) {
             throw ApiException.ServerError(400, "Enter a valid Canadian postal code (e.g. K1A 0A9).")

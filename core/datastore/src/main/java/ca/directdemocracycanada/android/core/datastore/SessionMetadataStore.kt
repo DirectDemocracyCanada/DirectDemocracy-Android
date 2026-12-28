@@ -2,9 +2,11 @@ package ca.directdemocracycanada.android.core.datastore
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -21,6 +23,8 @@ import javax.inject.Singleton
 
 private val Context.sessionPrefsDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "dd_session_prefs",
+    // A damaged file would otherwise crash every launch; start empty instead (user signs in again).
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
 )
 
 @Serializable

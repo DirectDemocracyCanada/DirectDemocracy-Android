@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ca.directdemocracycanada.android.core.designsystem.DDBillNumberTile
 import ca.directdemocracycanada.android.core.designsystem.DDCard
@@ -69,6 +70,10 @@ fun BriefingScreen(
     viewModel: BriefingViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        viewModel.reloadIfNewDay()
+        onPauseOrDispose { }
+    }
     val colors = DDTheme.colors
     val spacing = DDTheme.spacing
     val scope = rememberCoroutineScope()

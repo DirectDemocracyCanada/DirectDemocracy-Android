@@ -296,7 +296,7 @@ private fun MainShell(
         val uri = pendingDeepLinkUri ?: return@LaunchedEffect
         // directdemocracy://polls puts "polls" in the host; website links put it in the path.
         val path = if (uri.scheme == "directdemocracy") "/${uri.host.orEmpty()}${uri.path.orEmpty()}" else uri.path.orEmpty()
-        handleAppLink(path, uri.getQueryParameter("session"))
+        handleAppLink(path, uri.sessionParam())
         onDeepLinkConsumed()
     }
 
@@ -523,7 +523,7 @@ private fun MainShell(
                 notification.link?.takeIf { it.isNotBlank() }?.let { link ->
                     showNotificationsSheet = false
                     val uri = Uri.parse(link)
-                    handleAppLink(uri.path.orEmpty(), uri.getQueryParameter("session"))
+                    handleAppLink(uri.path.orEmpty(), uri.sessionParam())
                 }
             },
             onMarkAllRead = onMarkAllNotificationsRead,
@@ -555,3 +555,7 @@ private fun SystemBarAppearance(darkIcons: Boolean) {
         }
     }
 }
+
+// getQueryParameter throws on opaque links like "directdemocracy:bills" (no "//"),
+// which any page or app can send us.
+private fun Uri.sessionParam(): String? = if (isHierarchical) getQueryParameter("session") else null

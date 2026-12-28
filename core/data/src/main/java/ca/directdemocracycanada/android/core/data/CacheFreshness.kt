@@ -21,6 +21,8 @@ enum class CacheFreshness {
             maxStaleMillis: Long,
         ): CacheFreshness {
             if (expiresAtMillis == null) return MISSING
+            // Saved while the phone clock was set ahead: don't trust it as fresh for months.
+            if (expiresAtMillis - nowMillis > maxStaleMillis) return TOO_OLD
             if (expiresAtMillis >= nowMillis) return FRESH
             val agePastExpiry = nowMillis - expiresAtMillis
             return if (agePastExpiry <= maxStaleMillis) STALE else TOO_OLD
