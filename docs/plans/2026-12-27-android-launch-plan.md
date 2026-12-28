@@ -122,14 +122,12 @@ Decided 2026-12-27: launch on our own infrastructure only. Firebase push is defe
 
 ## Phase 4: Links open the app
 
-### Task 10: App Links (done, except the Play key)
-- [x] `autoVerify` https intent-filter for `www.directdemocracycanada.ca` only (the bare domain redirects to www, and verification doesn't follow redirects). It claims only the pages the app can show: `/`, `/dashboard`, `/bills`, `/bills/*`, `/briefing`, `/mp-score`, `/my-mp`, `/polls`, `/map`, `/district/*`, `/profile*`, `/settings`, and `/mp/{slug}` (Android 12+). Privacy, terms, claim, checkout and so on stay in the browser.
-- [x] `parseAppLink` (`AppLink.kt`, unit-tested) routes each path to its screen, keeping `?session=`. `/mp/{slug}` opens that MP: `slugifyMp` copies the website's rule.
-- [x] `launchMode="singleTask"`: a link now opens in the running app instead of a second copy, which used to drop guests back to the welcome screen.
-- [x] Shared links use www and the bill's real id, plus its session.
-- [x] Web repo: `apps/web/public/.well-known/assetlinks.json`, with this Mac's debug key for testing.
-- [ ] Add the **Play App Signing** SHA-256 from Play Console (Task 12) to `assetlinks.json`. Until then, Play installs won't verify.
-- iOS: universal links need path navigation in the iOS app first (its router sends bill links to the notifications inbox and ignores guests), then Associated Domains on the App ID (owner, Apple Developer portal), then `apple-app-site-association` on the web.
+### Task 10: App Links (dropped by owner decision)
+Decided 2026-12-27: website links never open the app. People use the website on their own, in a browser. No https intent-filter, no `assetlinks.json`, no iOS universal links.
+- [x] Removed the old https intent-filter too, so "Open supported links" can't route the website into the app.
+- [x] Kept: `parseAppLink` (`AppLink.kt`) for notification, bell and `directdemocracy://` links, with `?session=`; `/mp/{slug}` opens that MP (`slugifyMp` copies the website's rule).
+- [x] Kept: `launchMode="singleTask"`, so a notification or link opens in the running app instead of a second copy (which dropped guests to the welcome screen).
+- [x] Kept: shared links use www and the bill's real id plus session.
 
 ## Phase 5: Release hardening
 

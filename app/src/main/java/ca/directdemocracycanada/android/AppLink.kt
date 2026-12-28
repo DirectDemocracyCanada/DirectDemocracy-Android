@@ -1,6 +1,10 @@
 package ca.directdemocracycanada.android
 
-/** An app screen that a website link (or a `directdemocracy://` link) opens. */
+/**
+ * An app screen that an in-app link opens: notification and bell links (server paths
+ * like `/bills/C-5`) and `directdemocracy://` links. Website links never open the app
+ * (owner decision 2026-12-27), so there is no https intent-filter.
+ */
 sealed interface AppLink {
     data object Home : AppLink
     data object Bills : AppLink
@@ -15,10 +19,8 @@ sealed interface AppLink {
 }
 
 /**
- * Maps a website path to an app screen, or null for pages only the website has
- * (privacy, terms, claim, checkout...). Keep in step with the https intent-filter
- * paths in AndroidManifest.xml: a claimed path that returns null opens the app on
- * its current screen.
+ * Maps a path to an app screen, or null for paths the app has no screen for
+ * (privacy, terms, claim, checkout...), which leave the app where it is.
  */
 fun parseAppLink(path: String, session: String? = null): AppLink? {
     val parts = path.split('/').filter { it.isNotBlank() }
