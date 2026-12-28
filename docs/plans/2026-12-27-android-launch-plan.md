@@ -140,9 +140,12 @@ Fixed:
 - [x] Hid "Expenses & disclosures" and the Open Ledger tab ("currently syncing" was untrue: no server data).
 - [x] Terms & Privacy row used a bell icon.
 
+- [x] The map looked stretched (Mercator) and opened on all of Canada. Now Lambert conformal conic (StatCan's projection), opening on the user's province: from their riding when signed in, otherwise from approximate location (asked once), Ontario by default.
+
 Still open before wide release:
 - [ ] Skippable phone-verification screen right after sign-up (iOS has `MandatoryPhoneVerificationView`; Android only offers it in Account settings).
 - [ ] Bills and MPs each show two search buttons (header + in-page).
+- [ ] Data safety form: approximate location is used on the device only (to pick the map's province) and never sent, so Play counts it as not collected. Say so if asked.
 - [ ] "Anonymous product analytics" defaults to on: owner decision, and declare it in the Play Data safety form.
 
 ## Phase 5: Release hardening

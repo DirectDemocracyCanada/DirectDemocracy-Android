@@ -1,6 +1,13 @@
 package ca.directdemocracycanada.android.feature.polls
 
 import android.content.Context
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import ca.directdemocracycanada.android.core.data.AuthRepository
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -55,8 +62,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -99,6 +106,10 @@ data class CanadaMapUiState(
     val pulseByNormKey: Map<String, Int> = emptyMap(),
     val selectedRiding: RidingPolygonFeature? = null,
     val isLoading: Boolean = true,
+    /** Where the map opens and where "your area" returns: the user's province, Ontario until known. */
+    val homeBox: MapBox? = null,
+    /** True when we don't know the user's riding, so the screen may ask for approximate location. */
+    val wantsLocation: Boolean = false,
 )
 
 @HiltViewModel
@@ -106,6 +117,7 @@ class CanadaMapViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val pollsRepository: PollsRepository,
     private val analytics: AnalyticsTracker,
+    private val authRepository: AuthRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CanadaMapUiState())
@@ -120,7 +132,15 @@ class CanadaMapViewModel @Inject constructor(
         viewModelScope.launch {
             val geom = CanadaMapParser.load(appContext)
             analytics.track(AnalyticsEvent.MapFirstPaint(System.currentTimeMillis() - t0))
-            _uiState.update { it.copy(geometry = geom, isLoading = false) }
+            val myRiding = authRepository.currentUser?.districtName?.let { findRiding(geom, it) }
+            _uiState.update {
+                it.copy(
+                    geometry = geom,
+                    isLoading = false,
+                    homeBox = myRiding?.let { r -> homeBoxFor(geom, r) } ?: provinceBox(geom, ONTARIO),
+                    wantsLocation = myRiding == null,
+                )
+            }
 
             pollsRepository.fetchDistrictsMapData().onSuccess { map ->
                 val normMap = map.mapKeys { (k, _) -> CanadaMapParser.normalizeRidingKey(k) }
@@ -158,11 +178,25 @@ class CanadaMapViewModel @Inject constructor(
 
     fun focusRidingByName(name: String?) {
         if (name.isNullOrBlank()) return
-        val key = CanadaMapParser.normalizeRidingKey(name)
-        val found = _uiState.value.geometry?.ridings?.firstOrNull {
-            it.normalizedName == key || it.normalizedName.contains(key)
+        val geom = _uiState.value.geometry ?: return
+        val found = findRiding(geom, name) ?: return
+        _uiState.update { it.copy(selectedRiding = found, homeBox = homeBoxFor(geom, found), wantsLocation = false) }
+    }
+
+    /** Called once approximate location permission is granted: zoom to the province the phone is in. */
+    fun locateApproximately() {
+        viewModelScope.launch {
+            val geom = _uiState.value.geometry ?: return@launch
+            val loc = approximateLocation(appContext) ?: return@launch
+            val p = CanadaMapParser.project(loc.longitude, loc.latitude)
+            val riding = CanadaMapParser.hitTest(geom, p.x, p.y) ?: return@launch // outside Canada: stay on Ontario
+            _uiState.update { it.copy(homeBox = homeBoxFor(geom, riding), wantsLocation = false) }
         }
-        if (found != null) _uiState.update { it.copy(selectedRiding = found) }
+    }
+
+    private fun findRiding(geom: CanadaMapGeometry, name: String): RidingPolygonFeature? {
+        val key = CanadaMapParser.normalizeRidingKey(name)
+        return geom.ridings.firstOrNull { it.normalizedName == key || it.normalizedName.contains(key) }
     }
 }
 
@@ -185,6 +219,33 @@ fun CanadaMapScreen(
     LaunchedEffect(initialRidingName, state.geometry) {
         if (state.geometry != null && !initialRidingName.isNullOrBlank()) {
             viewModel.focusRidingByName(initialRidingName)
+        }
+    }
+
+    fun goHome() {
+        val geom = state.geometry ?: return
+        val box = state.homeBox ?: return
+        if (canvasSize.width == 0) return
+        viewFor(geom, canvasSize.width.toFloat(), canvasSize.height.toFloat(), box).let { (s, p) -> scale = s; pan = p }
+    }
+    LaunchedEffect(state.homeBox, canvasSize) { goHome() }
+
+    // Guests and users without a riding: ask once (per install) for approximate location.
+    val context = LocalContext.current
+    val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) viewModel.locateApproximately()
+    }
+    LaunchedEffect(state.wantsLocation, state.geometry, initialRidingName) {
+        if (!state.wantsLocation || state.geometry == null || !initialRidingName.isNullOrBlank()) return@LaunchedEffect
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        val prefs = context.getSharedPreferences("dd_map", Context.MODE_PRIVATE)
+        when {
+            granted -> viewModel.locateApproximately()
+            !prefs.getBoolean("asked_location", false) -> {
+                prefs.edit().putBoolean("asked_location", true).apply()
+                locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+            }
         }
     }
 
@@ -289,6 +350,7 @@ fun CanadaMapScreen(
                     Canvas(
                         modifier = Modifier
                             .fillMaxSize()
+                            .clipToBounds()
                             .onSizeChanged { canvasSize = it }
                             .pointerInput(Unit) {
                                 detectTransformGestures { _, panChange, zoom, _ ->
@@ -373,17 +435,14 @@ fun CanadaMapScreen(
                             }
                         }
                         Surface(
-                            onClick = {
-                                scale = 1f
-                                pan = Offset.Zero
-                            },
+                            onClick = { goHome() },
                             shape = CircleShape,
                             color = colors.cardBackground,
                             shadowElevation = 4.dp,
                             modifier = Modifier.size(42.dp),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.MyLocation, contentDescription = "Reset view", tint = colors.brandPurple)
+                                Icon(Icons.Default.MyLocation, contentDescription = "Your area", tint = colors.brandPurple)
                             }
                         }
                     }
