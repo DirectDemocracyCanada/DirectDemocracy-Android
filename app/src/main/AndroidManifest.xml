@@ -18,6 +18,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -29,12 +30,33 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="directdemocracy" />
             </intent-filter>
-            <intent-filter>
+            <!--
+              Website links that open the app. Verified by
+              https://www.directdemocracycanada.ca/.well-known/assetlinks.json (web repo).
+              Only www: the bare domain redirects to www, and verification doesn't follow redirects.
+              Only pages the app can show (keep in step with parseAppLink in AppLink.kt);
+              everything else (privacy, terms, claim, checkout...) stays in the browser.
+            -->
+            <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="directdemocracycanada.ca" />
-                <data android:scheme="https" android:host="www.directdemocracycanada.ca" />
+                <data android:scheme="https" />
+                <data android:host="www.directdemocracycanada.ca" />
+                <data android:path="/" />
+                <data android:path="/dashboard" />
+                <data android:path="/bills" />
+                <data android:pathPrefix="/bills/" />
+                <data android:path="/briefing" />
+                <data android:path="/mp-score" />
+                <data android:path="/my-mp" />
+                <data android:path="/polls" />
+                <data android:path="/map" />
+                <data android:pathPrefix="/district/" />
+                <data android:pathPrefix="/profile" />
+                <data android:path="/settings" />
+                <!-- /mp/{slug} only, not /mp/{slug}/claim or /messages (Android 12+). -->
+                <data android:pathAdvancedPattern="/mp/[-a-z0-9]+" />
             </intent-filter>
         </activity>
 

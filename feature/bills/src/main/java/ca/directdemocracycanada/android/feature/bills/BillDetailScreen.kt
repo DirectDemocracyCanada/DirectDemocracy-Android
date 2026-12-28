@@ -1,5 +1,6 @@
 package ca.directdemocracycanada.android.feature.bills
 
+import android.net.Uri
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -136,7 +137,8 @@ fun BillDetailScreen(
                                     type = "text/plain"
                                     putExtra(
                                         Intent.EXTRA_TEXT,
-                                        "${BillJurisdiction.billLabel(d.billNumber)}: ${d.displayHeadline}\nhttps://directdemocracycanada.ca/bills/${d.billNumber}",
+                                        "${BillJurisdiction.billLabel(d.billNumber)}: ${d.displayHeadline}\nhttps://www.directdemocracycanada.ca/bills/${Uri.encode(d.externalBillId?.takeIf { it.isNotBlank() } ?: d.id)}" +
+                                            (d.parliamentSession?.let { "?session=${Uri.encode(it)}" } ?: ""),
                                     )
                                 }
                                 context.startActivity(Intent.createChooser(shareIntent, "Share bill"))

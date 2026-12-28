@@ -122,9 +122,14 @@ Decided 2026-12-27: launch on our own infrastructure only. Firebase push is defe
 
 ## Phase 4: Links open the app
 
-### Task 10: App Links
-- [ ] Add `android:autoVerify="true"` to the https intent-filter in `AndroidManifest.xml`. Route `/bills/{id}` and `/mp/{slug}` paths in `MainActivity` to the matching screens.
-- [ ] Web repo: add `apps/web/public/.well-known/assetlinks.json` with package `ca.directdemocracycanada.android` and the **Play App Signing** SHA-256 from Play Console (Task 12), plus the upload key for testing.
+### Task 10: App Links (done, except the Play key)
+- [x] `autoVerify` https intent-filter for `www.directdemocracycanada.ca` only (the bare domain redirects to www, and verification doesn't follow redirects). It claims only the pages the app can show: `/`, `/dashboard`, `/bills`, `/bills/*`, `/briefing`, `/mp-score`, `/my-mp`, `/polls`, `/map`, `/district/*`, `/profile*`, `/settings`, and `/mp/{slug}` (Android 12+). Privacy, terms, claim, checkout and so on stay in the browser.
+- [x] `parseAppLink` (`AppLink.kt`, unit-tested) routes each path to its screen, keeping `?session=`. `/mp/{slug}` opens that MP: `slugifyMp` copies the website's rule.
+- [x] `launchMode="singleTask"`: a link now opens in the running app instead of a second copy, which used to drop guests back to the welcome screen.
+- [x] Shared links use www and the bill's real id, plus its session.
+- [x] Web repo: `apps/web/public/.well-known/assetlinks.json`, with this Mac's debug key for testing.
+- [ ] Add the **Play App Signing** SHA-256 from Play Console (Task 12) to `assetlinks.json`. Until then, Play installs won't verify.
+- iOS: universal links need path navigation in the iOS app first (its router sends bill links to the notifications inbox and ignores guests), then Associated Domains on the App ID (owner, Apple Developer portal), then `apple-app-site-association` on the web.
 
 ## Phase 5: Release hardening
 
