@@ -1,0 +1,160 @@
+# Android Launch Implementation Plan
+
+> **For agentic workers:** Use superpowers:executing-plans (or subagent-driven-development) to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Take the existing Android client from "initial commit" to a public Google Play release at parity with the iOS app's launch scope.
+
+**Architecture:** Thin Kotlin/Compose client on the shared production API (`https://api.directdemocracycanada.ca`). Some tasks are server changes in the `DirectDemocracyCanada` monorepo (`apps/api`, `apps/web`); each task names its repo.
+
+**Tech Stack:** Kotlin 2.0.21, Compose BOM 2024.10.01, Hilt 2.52, Retrofit 2.11 + kotlinx-serialization, Room, DataStore, AGP 8.7.3, JDK 17. Server: Express + Prisma + vitest.
+
+**Spec:** `ANDROID_PARITY_MAP.md`, `AGENTS.md` and `PRODUCT_PRINCIPLES.md` in this repo, plus the audit below. The milestone roadmap artifact ("Android launch roadmap") is the visual version.
+
+## Audit (2026-12-27)
+
+What exists: about 24k lines of Kotlin in 13 modules. These are built: auth (login, register with postal code, password reset, SMS verify, MP signup), home with streak, daily act and beaver tour, bills list, detail and Deep Dive, voting with after-vote sheets, daily brief and economy, MP scoreboard and detail, polls, initiatives, map, search, account screen, home widget. Unit tests are in `core/*`, `feature/bills` and `feature/home`.
+
+**Task 0 findings (2026-12-27):** built with JDK 17 (Homebrew `openjdk@17`) and the SDK in `~/Library/Android/sdk`. 28/28 unit tests pass, `lintDebug` is clean, and the debug APK runs on a Pixel 7 emulator (AVD `DD_Pixel`, API 35). As a guest, Home, Bills, Brief, MPs, More and the map all load live prod data with no crashes. `gradlew` was committed without the executable bit (the project was made on Windows); fixed in the CI PR. Not tested yet: signed-in flows and casting a vote. The map's first view may crop western Canada; check it.
+
+**Endpoint check:** all 88 Retrofit paths in `core/network/.../DomainApis.kt` were checked against `apps/api/src/app.ts` and the route files, then probed on prod.
+
+| Android call | Prod | Who fixes it |
+|---|---|---|
+| `POST/DELETE bills/{id}/follow` | 404 (iOS too). The route lived only at `/votes/bill/:id/follow` | **Done:** server alias at `/bills` (web PR #90) |
+| `GET bills/followed/ids` | 404 (iOS too) | **Done:** new server route (web PR #90) |
+| `GET api/mp/{mpId}/ledger` | 404 (iOS too). This is MP **expenses** (`MpOpenLedger`), not score history; the server has no expense data | After launch. Both apps already hide the section when the call fails |
+| `POST auth/change-password` | 404 (iOS too) | **Done:** new server route (web PR #90) |
+| `POST auth/mfa/verify` | 404 (iOS too). The server never issues an MFA challenge | Leave as dead code; drop it if login never returns MFA |
+
+**Other gaps:**
+- Push: the server sends APNs only. `devices.ts` accepts `platform: 'fcm'`; the parity map's `"android"` would fail validation.
+- App Links: the https intent-filter has no `autoVerify`, and the web app has no `assetlinks.json`.
+- Release build: `isMinifyEnabled = false`, no signing config, `targetSdk = 35`.
+- Guest votes are not held and locked in on signup the way web `/my-mp` does (#89). Check first.
+- Not ported: iOS `LessonPath` (14 files), notifications list screen, Play Billing.
+- Files over the 800-line hard budget in AGENTS.md: `BillInteractiveBreakdown.kt` (1003), `BillDetailScreen.kt` (955).
+- **This repo is public on GitHub** while the iOS and web repos are private. No secrets were found in it. The owner decides whether to make it private.
+
+## Global Constraints
+
+- Server owns business logic: no on-device streak, score or daily-action rules (AGENTS.md).
+- Never auto-retry `POST /votes`.
+- No third-party analytics SDKs. Crash data comes from Play Console Android vitals.
+- Brand purple `#635BFF`; no Material dynamic color.
+- Never show individual citizen votes or PII from other users; counts only.
+- Server changes: integration tests never touch the dev or prod `DATABASE_URL`. Prod AWS changes (secrets, Lambda env) need the owner's go-ahead each time.
+- Keystores, `google-services.json`, `local.properties` and `.env` stay out of git, all the more because this repo is public.
+
+## Review Focus
+
+1. Signed-out user votes then signs up: the held vote must reach `POST /votes` exactly once, never twice.
+2. Expired JWT mid-session: `SessionExpiryBus` must send the user to sign-in without losing an unsent held vote.
+3. Push token rotation: a new FCM token replaces the old row, and sign-out deletes the token (`DELETE /devices/:token`).
+4. R8-minified release build: kotlinx-serialization DTOs must still decode (keep rules), or every screen fails in release only.
+5. Deep link to a bill that doesn't exist must show an honest empty state, not a crash.
+
+---
+
+## Phase 0: Toolchain and baseline
+
+### Task 0: Build the app for the first time (done 2026-12-27)
+**Repo:** Android.
+- [ ] Install: `brew install --cask temurin@17 android-commandlinetools`, then `sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;arm64-v8a"`. Or install Android Studio instead.
+- [ ] Run `./gradlew testDebugUnitTest`. Expected: all tests pass. Note any failures as Task 0 findings; don't fix them here.
+- [ ] Run `./gradlew :app:lintDebug :app:assembleDebug`. Expected: `app/build/outputs/apk/debug/app-debug.apk`.
+- [ ] Create an AVD, install the APK, and click through sign-in, bills, vote, MP and brief against prod. Record broken screens in this doc under "Task 0 findings".
+
+### Task 1: CI (done: `.github/workflows/android.yml`)
+**Repo:** Android. Also uploads the debug APK as a build artifact for testers.
+- [ ] Add `.github/workflows/android.yml`: on push and PR, run setup-java 17 (temurin), then `./gradlew testDebugUnitTest :app:lintDebug :app:assembleDebug`.
+- [ ] Expected: green check on the PR.
+
+## Phase 1: Endpoint fixes
+
+### Task 2: Bill follow path (superseded)
+Fixed on the server instead (Task 3), so no client change is needed and iOS is fixed too.
+
+<details><summary>Original client-side plan</summary>
+
+**Files:** `core/network/.../DomainApis.kt:173,176`, plus a test in `core/network/src/test`.
+- [ ] Test `followPathsMatchServer`: a MockWebServer request from `followBill("abc")` hits `POST /votes/bill/abc/follow`, and `unfollowBill` hits `DELETE /votes/bill/abc/follow`. Run it; expect FAIL.
+- [ ] Change both annotations to `votes/bill/{id}/follow`. Run it; expect PASS. Commit.
+
+</details>
+
+### Task 3: `GET /bills/followed/ids` (done: web PR #90, plus `/bills/:id/follow` aliases)
+**Repo:** web monorepo. **Files:** `apps/api/src/routes/bills.ts`, test next to the existing bills route tests.
+- [ ] Test: an authenticated request returns `{ success: true, data: { ids: string[] } }` with only the caller's followed bill IDs; no auth returns 401. Expect FAIL.
+- [ ] Implement it, reading the same table that `POST /votes/bill/:id/follow` writes. Declare the route before any `/:id` route in `bills.ts` so `followed` isn't read as an ID. Expect PASS.
+- [ ] Check the response field name iOS `BillFollowManager.swift` decodes, and match it. Fixes iOS too.
+
+### Task 4: MP expenses ledger (moved to After launch)
+`fetchMpOpenLedger` reads MP expenses (`MpOpenLedger`), not score history, so `/api/mp/score-ledger` doesn't replace it. The server has no expense data. Building it means a House of Commons proactive-disclosure import, which is a feature of its own. The client already ignores the failure (`MpRepository.kt:98`).
+
+### Task 5: `POST /auth/change-password` (done: web PR #90; wrong password returns 400, not 401)
+**Repo:** web monorepo. **Files:** `apps/api/src/routes/auth.ts`, plus a test.
+- [ ] Tests: an authenticated request with the correct `currentPassword` and a valid `newPassword` returns 200, and the new password logs in. A wrong current password returns 401. No auth returns 401. Rate limited with `authLimiter`.
+- [ ] Implement with the same hash and validation as register. Fixes iOS too.
+
+## Phase 2: Core loop parity
+
+### Task 6: Held votes for signed-out users
+**Files:** `core/data/CivicVoteStore.kt`, `feature/auth/AuthViewModel.kt`, `feature/bills/BillsViewModel.kt`.
+- [ ] First check what guest mode does on a vote today. If it already blocks the vote with a sign-in prompt, decide whether to hold the vote instead (web #89 holds it).
+- [ ] If holding: store `{districtId, postalCode, votes[]}` in DataStore. After sign-in or register succeeds, call `PATCH user/district` then `POST votes` once per held vote, and clear the store only on success. Test that two sign-in events submit each held vote once.
+
+### Task 7: Account deletion and Play's deletion URL
+- [ ] Verify the Account screen calls `DELETE user/account` and signs out after it.
+- [ ] Web repo: Play needs a public web page where users ask for deletion. Add a "Delete your account" section to `apps/web/app/privacy` (or a `/delete-account` page) and give that URL to Play Console.
+
+## Phase 3: Push notifications
+
+### Task 8: FCM sender (server)
+**Repo:** web monorepo. **Needs owner OK:** Firebase project, plus a service-account JSON in AWS Secrets Manager for the Lambda.
+- [ ] Add `firebase-admin`. Add `fcmService.ts` next to `apnsService.ts`, with the same interface and test style (`apnsService.test.ts`).
+- [ ] In `notificationService.ts`, send to device rows with `platform === 'fcm'` through `fcmService`. Delete tokens that FCM reports as unregistered.
+
+### Task 9: FCM client
+**Files:** new `core/notifications` module or `app/push/`, `AndroidManifest.xml`, `app/build.gradle.kts`.
+- [ ] Add `firebase-messaging` only, no Firebase Analytics. Keep `google-services.json` git-ignored and supply it in CI from a secret.
+- [ ] Register the token with `POST devices/register` body `{ token, platform: "fcm", appVersion, locale }` after sign-in and in `onNewToken`. On sign-out, call `DELETE devices/{token}`.
+- [ ] Ask for the `POST_NOTIFICATIONS` runtime permission (API 33+) after the first vote, not at launch. Create one notification channel.
+- [ ] Add a notifications list screen from the existing `notifications` endpoints, opened from the bell in `MainSheets.kt`.
+
+## Phase 4: Links open the app
+
+### Task 10: App Links
+- [ ] Add `android:autoVerify="true"` to the https intent-filter in `AndroidManifest.xml`. Route `/bills/{id}` and `/mp/{slug}` paths in `MainActivity` to the matching screens.
+- [ ] Web repo: add `apps/web/public/.well-known/assetlinks.json` with package `ca.directdemocracycanada.android` and the **Play App Signing** SHA-256 from Play Console (Task 12), plus the upload key for testing.
+
+## Phase 5: Release hardening
+
+### Task 11: Release build
+- [ ] Set `isMinifyEnabled = true` and `isShrinkResources = true`. Add R8 keep rules for kotlinx-serialization `@Serializable` classes and Retrofit interfaces. Smoke-test the minified release build on the emulator (Review Focus 4).
+- [ ] Raise `compileSdk` and `targetSdk` to the level Play Console currently requires for new apps.
+- [ ] Signing: an upload keystore kept outside the repo. Read its passwords from `~/.gradle/gradle.properties` or CI secrets. `./gradlew :app:bundleRelease` produces an `.aab`.
+- [ ] Hide any "Upgrade / Premium" button on Android until Play Billing exists. Play policy doesn't allow pointing users to web payment for digital features.
+- [ ] Split `BillInteractiveBreakdown.kt` and `BillDetailScreen.kt` under 800 lines (move code only, no behavior change).
+
+### Task 12: Play Console setup (owner)
+- [ ] Choose a personal account (closed test with 12 testers for 14 days required) or an organization account (D-U-N-S number, no closed test).
+- [ ] Create the app with `ca.directdemocracycanada.android`. The ID is permanent after the first upload. Turn on Play App Signing.
+- [ ] Privacy policy URL `https://www.directdemocracycanada.ca/privacy`, the deletion URL from Task 7, Data safety form (account, email, postal code, votes; no data sold), content rating.
+- [ ] Store listing: icon, at least 2 phone screenshots, feature graphic, descriptions. Nothing may suggest a government link.
+
+## Phase 6: Test and launch
+
+### Task 13: Internal then closed testing
+- [ ] Internal test track: the owner and the builder.
+- [ ] Closed test with 12 or more testers for 14 days (personal account only). Fix crashes from Android vitals; each fix ships as a new `versionCode`.
+
+### Task 14: Production
+- [ ] Apply for production access. Staged rollout at 20%, then 100% if the crash-free rate holds.
+- [ ] Web: Play badge on the home page and `/welcome`. Analytics: Android events already post with `client = "android"`, so add a filter to the funnel dashboard.
+
+## After launch (not in launch scope)
+
+- MP expenses ledger: server import plus `GET /api/mp/:mpId/ledger` (see Task 4).
+- LessonPath (iOS `Features/LessonPath`, 14 files).
+- Play Billing and server verification (`ANDROID_PARITY_MAP.md` §3.1), only if Premium launches on Android.
+- MP Portal beyond the existing `MpPortalSheet`.
