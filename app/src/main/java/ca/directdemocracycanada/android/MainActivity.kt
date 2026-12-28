@@ -45,6 +45,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import ca.directdemocracycanada.android.account.AccountScreen
 import ca.directdemocracycanada.android.account.AccountViewModel
+import ca.directdemocracycanada.android.account.PhoneVerificationSheet
 import ca.directdemocracycanada.android.account.PersonalizationRoadmapScreen
 import ca.directdemocracycanada.android.core.analytics.AnalyticsEvent
 import ca.directdemocracycanada.android.core.analytics.AnalyticsTracker
@@ -146,6 +147,7 @@ private fun DirectDemocracyAppRoot(
 ) {
     val sessionState by mainViewModel.sessionState.collectAsStateWithLifecycle()
     val openSignInRequested by mainViewModel.openSignInRequested.collectAsStateWithLifecycle()
+    val phonePromptPending by mainViewModel.phonePromptPending.collectAsStateWithLifecycle()
     val colors = DDTheme.colors
 
     when (val session = sessionState) {
@@ -180,6 +182,8 @@ private fun DirectDemocracyAppRoot(
                 onMarkAllNotificationsRead = mainViewModel::markAllNotificationsRead,
                 onRequireSignIn = mainViewModel::requestSignIn,
                 onSignOut = mainViewModel::signOut,
+                phonePromptPending = phonePromptPending,
+                onPhonePromptDone = mainViewModel::finishPhonePrompt,
             )
         }
     }
@@ -198,6 +202,8 @@ private fun MainShell(
     onMarkAllNotificationsRead: () -> Unit,
     onRequireSignIn: () -> Unit,
     onSignOut: () -> Unit,
+    phonePromptPending: Boolean?,
+    onPhonePromptDone: () -> Unit,
 ) {
     val navController = rememberNavController()
     val colors = DDTheme.colors
@@ -230,7 +236,28 @@ private fun MainShell(
     val isPrimaryShell = activeTab != null
     val authedUser = (session as? AuthSessionState.Authenticated)?.user
     val isAuthenticated = authedUser != null
-    AskForNotificationsOnce(enabled = isAuthenticated)
+    // Offered once, right after sign-up (iOS shows the same step). Skippable; Account settings has it too.
+    val showPhonePrompt = isAuthenticated && phonePromptPending == true && authedUser?.isVerified != true
+    if (showPhonePrompt) {
+        val accountVm: AccountViewModel = hiltViewModel()
+        val accountState by accountVm.uiState.collectAsStateWithLifecycle()
+        PhoneVerificationSheet(
+            smsCodeSent = accountState.smsCodeSent,
+            isLoading = accountState.isLoading,
+            errorMessage = accountState.errorMessage,
+            onSendCode = accountVm::sendSmsCode,
+            onConfirmCode = { phone, code -> accountVm.confirmSmsCode(phone, code, onPhonePromptDone) },
+            onDismiss = {
+                accountVm.clearBanner()
+                onPhonePromptDone()
+            },
+            title = "Add your phone number",
+            message = "We'll text a 6-digit code. It confirms one real Canadian per account and adds two-factor security. Standard messaging rates may apply.",
+            skipLabel = "Not right now",
+        )
+    }
+    // Wait until the phone step is done so the two prompts don't stack.
+    AskForNotificationsOnce(enabled = isAuthenticated && phonePromptPending == false)
     val isDarkBandTab = activeTab != null
     val useDarkStatusBarIcons = !(isDarkBandTab || colors.isDark)
     SystemBarAppearance(darkIcons = useDarkStatusBarIcons)
@@ -297,6 +324,8 @@ private fun MainShell(
                                 onLoadNotifications()
                                 showNotificationsSheet = true
                             }
+                        } else if (activeTab.id == "bills" || activeTab.id == "mps") {
+                            null // these tabs have their own search; two search buttons was confusing
                         } else {
                             { showGlobalSearchSheet = true }
                         },

@@ -141,8 +141,8 @@ Fixed:
 - [x] Terms & Privacy row used a bell icon.
 
 Still open before wide release:
-- [ ] Skippable phone-verification screen right after sign-up (iOS has `MandatoryPhoneVerificationView`; Android only offers it in Account settings).
-- [ ] Bills and MPs each show two search buttons (header + in-page).
+- [x] Skippable phone-verification screen right after sign-up (iOS has `MandatoryPhoneVerificationView`; Android only offers it in Account settings).
+- [x] Bills and MPs each show two search buttons (header + in-page): top-bar search hidden on those tabs.
 - [ ] "Anonymous product analytics" defaults to on: owner decision, and declare it in the Play Data safety form.
 
 ## Phase 5: Release hardening

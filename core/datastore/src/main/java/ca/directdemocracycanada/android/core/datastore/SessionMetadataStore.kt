@@ -52,6 +52,7 @@ class SessionMetadataStore @Inject constructor(
         private val KEY_THEME_MODE = stringPreferencesKey("dd_theme_mode")
         private val KEY_ANALYTICS_CONSENT = booleanPreferencesKey("dd_analytics_consent")
         private val KEY_PHONE_ALERTS = booleanPreferencesKey("dd_phone_alerts")
+        private val KEY_PHONE_PROMPT = booleanPreferencesKey("dd_phone_verify_prompt")
         private val KEY_PENDING_FIRST_VOTE = stringPreferencesKey("dd_pending_first_vote_v1")
         private val KEY_RECENTLY_VIEWED = stringPreferencesKey("dd_recently_viewed_v1")
         private val KEY_GUEST_PULSE_RATINGS = stringPreferencesKey("dd_guest_pulse_ratings_v1")
@@ -123,6 +124,14 @@ class SessionMetadataStore @Inject constructor(
 
     suspend fun setAnalyticsConsent(enabled: Boolean) {
         context.sessionPrefsDataStore.edit { it[KEY_ANALYTICS_CONSENT] = enabled }
+    }
+
+    /** True from sign-up until the post-sign-up phone verification sheet is finished or skipped. */
+    val phonePromptPendingFlow: Flow<Boolean> = context.sessionPrefsDataStore.data
+        .map { it[KEY_PHONE_PROMPT] ?: false }
+
+    suspend fun setPhonePromptPending(pending: Boolean) {
+        context.sessionPrefsDataStore.edit { it[KEY_PHONE_PROMPT] = pending }
     }
 
     suspend fun setPhoneAlerts(enabled: Boolean) {

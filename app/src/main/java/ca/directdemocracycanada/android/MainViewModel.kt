@@ -38,6 +38,14 @@ class MainViewModel @Inject constructor(
 
     val sessionState: StateFlow<AuthSessionState> = authRepository.sessionState
 
+    /** Null until loaded, so neither the phone sheet nor the notification prompt jumps the gun. */
+    val phonePromptPending: StateFlow<Boolean?> = metadataStore.phonePromptPendingFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun finishPhonePrompt() {
+        viewModelScope.launch { metadataStore.setPhonePromptPending(false) }
+    }
+
     val themeMode: StateFlow<DDAppThemeMode> = metadataStore.themeModeFlow
         .map { DDAppThemeMode.fromKey(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DDAppThemeMode.SYSTEM)
