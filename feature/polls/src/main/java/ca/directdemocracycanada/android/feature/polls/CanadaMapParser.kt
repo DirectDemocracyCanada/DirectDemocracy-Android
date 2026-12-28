@@ -12,6 +12,9 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.math.PI
 import kotlin.math.ln
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sin
 import kotlin.math.tan
 
 data class ProjectedPoint(val x: Float, val y: Float)
@@ -141,19 +144,27 @@ object CanadaMapParser {
         for (pair in ringArray) {
             val arr = pair.jsonArray
             if (arr.size < 2) continue
-            val lon = arr[0].jsonPrimitive.double
-            val lat = arr[1].jsonPrimitive.double.coerceIn(41.0, 82.0)
-            pts.add(projectMercator(lon, lat))
+            pts.add(project(arr[0].jsonPrimitive.double, arr[1].jsonPrimitive.double))
         }
         return pts.takeIf { it.size >= 3 }
     }
 
-    /** Web Mercator projection clamped to Canadian latitudes (41°N–82°N) for balanced proportions. */
-    private fun projectMercator(lon: Double, lat: Double): ProjectedPoint {
-        val x = lon.toFloat()
-        val latRad = lat * PI / 180.0
-        val y = -(ln(tan(PI / 4.0 + latRad / 2.0)) * 180.0 / PI).toFloat()
-        return ProjectedPoint(x, y)
+    // Lambert conformal conic, the projection Statistics Canada uses (EPSG:3347 parameters, unit
+    // sphere). Mercator stretched the North several times over. y grows southward (screen space).
+    private const val LAT0 = 63.390675 * PI / 180
+    private const val LON0 = -91.866667 * PI / 180
+    private const val SP1 = 49.0 * PI / 180
+    private const val SP2 = 77.0 * PI / 180
+    private fun t(lat: Double) = tan(PI / 4 + lat / 2)
+    private val N = ln(cos(SP1) / cos(SP2)) / ln(t(SP2) / t(SP1))
+    private val F = cos(SP1) * t(SP1).pow(N) / N
+    private val RHO0 = F / t(LAT0).pow(N)
+
+    fun project(lon: Double, lat: Double): ProjectedPoint {
+        val rho = F / t(lat.coerceIn(30.0, 85.0) * PI / 180).pow(N)
+        val theta = N * (lon * PI / 180 - LON0)
+        // x1000: the drawing code assumes map extents well above 1 (it clamps them with coerceAtLeast(1f)).
+        return ProjectedPoint((1000 * rho * sin(theta)).toFloat(), (-1000 * (RHO0 - rho * cos(theta))).toFloat())
     }
 
     fun normalizeRidingKey(raw: String): String =
