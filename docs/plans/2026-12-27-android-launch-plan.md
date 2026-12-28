@@ -112,17 +112,13 @@ Original plan:
 
 ## Phase 3: Push notifications
 
-### Task 8: FCM sender (server)
-**Repo:** web monorepo. **Needs owner OK:** Firebase project, plus a service-account JSON in AWS Secrets Manager for the Lambda.
-- [ ] Add `firebase-admin`. Add `fcmService.ts` next to `apnsService.ts`, with the same interface and test style (`apnsService.test.ts`).
-- [ ] In `notificationService.ts`, send to device rows with `platform === 'fcm'` through `fcmService`. Delete tokens that FCM reports as unregistered.
-
-### Task 9: FCM client
-**Files:** new `core/notifications` module or `app/push/`, `AndroidManifest.xml`, `app/build.gradle.kts`.
-- [ ] Add `firebase-messaging` only, no Firebase Analytics. Keep `google-services.json` git-ignored and supply it in CI from a secret.
-- [ ] Register the token with `POST devices/register` body `{ token, platform: "fcm", appVersion, locale }` after sign-in and in `onNewToken`. On sign-out, call `DELETE devices/{token}`.
-- [ ] Ask for the `POST_NOTIFICATIONS` runtime permission (API 33+) after the first vote, not at launch. Create one notification channel.
-- [ ] Add a notifications list screen from the existing `notifications` endpoints, opened from the bell in `MainSheets.kt`.
+### Tasks 8 and 9: Notifications without Firebase (done)
+Decided 2026-12-27: launch on our own infrastructure only. Firebase push is deferred (see After launch).
+- [x] Bell list: already built (`NotificationsSheet` in `MainSheets.kt`, from `GET /notifications`).
+- [x] Background check: `NotificationCheckWorker` (WorkManager, every 3 hours, network required) reads `GET /notifications` and shows unread alerts newer than the last check as phone notifications. The first check only records where it's up to. Tapping one opens its link in the app.
+- [x] `POST_NOTIFICATIONS` (API 33+) is asked once, after sign-in. One channel, "Bill updates and reminders".
+- [x] No separate daily-brief reminder: the server's `notifyBriefingReady` job (7 AM local) already creates an in-app alert, which the background check picks up. A local reminder would notify twice.
+- Limit: alerts can arrive up to about 3 hours late, more when Android delays background work.
 
 ## Phase 4: Links open the app
 
@@ -156,6 +152,7 @@ Original plan:
 - [ ] Web: Play badge on the home page and `/welcome`. Analytics: Android events already post with `client = "android"`, so add a filter to the funnel dashboard.
 
 ## After launch (not in launch scope)
+- **Real-time push through Firebase Cloud Messaging** (replaces the 3-hour check for instant alerts). Needs the owner's Firebase project and a service-account JSON in AWS Secrets Manager. Server: add `firebase-admin` and `fcmService.ts` next to `apnsService.ts`, called from `dispatchNotifications` for device rows with `platform === 'fcm'`; delete tokens FCM reports as unregistered. Client: `firebase-messaging` only (no Firebase Analytics), `google-services.json` git-ignored and supplied in CI from a secret, `POST devices/register` with `platform: "fcm"` after sign-in and in `onNewToken`, `DELETE devices/{token}` on sign-out. Keep the background check as a fallback.
 
 - MP expenses ledger: server import plus `GET /api/mp/:mpId/ledger` (see Task 4).
 - LessonPath (iOS `Features/LessonPath`, 14 files).
