@@ -145,6 +145,13 @@ data class AuthResponseData(
 @Serializable
 data class AuthMeResponseData(
     val user: ApiUser,
+    /** A fresh 90-day token, sent once the current one is over a day old. */
+    val token: String? = null,
+)
+
+@Serializable
+data class PasswordChangedData(
+    val token: String? = null,
 )
 
 @Serializable

@@ -46,7 +46,7 @@ data class ApiMp(
         get() = details?.email?.trim()?.takeIf { it.isNotEmpty() }
             ?: email?.trim()?.takeIf { it.isNotEmpty() }
 
-    val isRated: Boolean get() = (voterCount ?: 0) > 0
+    val isRated: Boolean get() = score != null && (voterCount ?: 0) > 0
 
     fun profileSlug(): String {
         slug?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }

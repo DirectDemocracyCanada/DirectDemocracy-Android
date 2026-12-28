@@ -234,7 +234,7 @@ internal fun MpBoardYourMpCard(
                         color = colors.textPrimary,
                     )
                     Text(
-                        text = "No constituents in ${mp.district ?: "this riding"} have rated this MP yet. Vote on open bills to start the score.",
+                        text = "An MP gets a score once 10 verified people in ${mp.district ?: "their riding"} have voted. Vote on open bills to help start it.",
                         fontSize = 14.sp,
                         lineHeight = 20.sp,
                         color = colors.textSecondary,
@@ -370,7 +370,7 @@ internal fun MpBoardRow(
             }
         } else {
             Text(
-                text = "No votes yet",
+                text = "No score yet",
                 fontSize = 12.sp,
                 color = colors.textSecondary,
             )

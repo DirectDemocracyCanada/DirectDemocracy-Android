@@ -50,6 +50,7 @@ import ca.directdemocracycanada.android.core.model.MpQuestion
 import ca.directdemocracycanada.android.core.model.MpQuestionListResponse
 import ca.directdemocracycanada.android.core.model.MpSignupConfirmBody
 import ca.directdemocracycanada.android.core.model.MpSignupResendBody
+import ca.directdemocracycanada.android.core.model.PasswordChangedData
 import ca.directdemocracycanada.android.core.model.PasswordResetCompleteBody
 import ca.directdemocracycanada.android.core.model.PasswordResetRequestBody
 import ca.directdemocracycanada.android.core.model.PasswordResetVerifyBody
@@ -123,7 +124,7 @@ interface AuthApi {
     suspend fun completePasswordReset(@Body body: PasswordResetCompleteBody): Response<ResponseBody>
 
     @POST("auth/change-password")
-    suspend fun changePassword(@Body body: ChangePasswordBody): Response<ResponseBody>
+    suspend fun changePassword(@Body body: ChangePasswordBody): Response<ApiResponse<PasswordChangedData>>
 
     @POST("auth/verify/sms/send")
     suspend fun sendSmsVerification(@Body body: SmsVerifySendBody): Response<ResponseBody>

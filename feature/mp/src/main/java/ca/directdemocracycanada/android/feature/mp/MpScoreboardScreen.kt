@@ -380,7 +380,7 @@ fun MpScoreboardScreen(
                                         ) {
                                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                 Text("Awaiting votes", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = colors.textPrimary)
-                                                Text("No constituent has rated these MPs yet", fontSize = 12.sp, color = colors.textSecondary)
+                                                Text("Fewer than 10 people in their riding have voted", fontSize = 12.sp, color = colors.textSecondary)
                                             }
                                             Text("$awaitingCount", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
                                             Icon(Icons.Default.ChevronRight, contentDescription = null, tint = colors.slate400, modifier = Modifier.size(16.dp))

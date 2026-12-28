@@ -43,7 +43,7 @@ interface SecureTokenStore {
  * Avoids deprecated EncryptedSharedPreferences while matching iOS Keychain semantics:
  * - JWT stored under `dd_jwt_token`
  * - Session start timestamp stored under `dd_session_created_at`
- * - 7-day offline grace period
+ * - 90-day offline grace period, the life of the API's token
  */
 @Singleton
 class AndroidKeystoreTokenStore @Inject constructor(
@@ -56,7 +56,7 @@ class AndroidKeystoreTokenStore @Inject constructor(
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val GCM_TAG_BITS = 128
         private const val IV_SEPARATOR = ":"
-        const val SESSION_GRACE_MILLIS: Long = 7L * 24L * 60L * 60L * 1000L
+        const val SESSION_GRACE_MILLIS: Long = 90L * 24L * 60L * 60L * 1000L
 
         private val KEY_JWT_TOKEN = stringPreferencesKey("dd_jwt_token")
         private val KEY_SESSION_CREATED_AT = longPreferencesKey("dd_session_created_at")
