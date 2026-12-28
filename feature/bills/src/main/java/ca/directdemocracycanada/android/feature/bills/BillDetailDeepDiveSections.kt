@@ -674,7 +674,7 @@ internal fun HowWeBuiltThisPageCard(
 
                     val dateSuffix = generatedAt?.take(10)?.let { ", last updated $it" }.orEmpty()
                     Text(
-                        text = "Written by AI from the bill's text, Parliament's own records and a search of news and stakeholder coverage$dateSuffix. Every claim in the debate names its source. Where sources disagree, we show both rather than pick one. Not legal advice.",
+                        text = "Written by AI from the bill's text, the legislature's own records and a search of news and stakeholder coverage$dateSuffix. Every claim in the debate names its source. Where sources disagree, we show both rather than pick one. Not legal advice.",
                         fontSize = 12.sp,
                         lineHeight = 18.sp,
                         color = colors.textSecondary,

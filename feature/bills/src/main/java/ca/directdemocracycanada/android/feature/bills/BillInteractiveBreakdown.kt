@@ -210,6 +210,7 @@ internal fun BeaverMedallion(
 internal fun HearBothSidesCard(
     script: BillBreakdownScript,
     currentVote: VoteChoice?,
+    closedNote: String?,
     isVoting: Boolean,
     onVote: (VoteChoice) -> Unit,
     onScrollToChanges: () -> Unit,
@@ -285,7 +286,7 @@ internal fun HearBothSidesCard(
                         color = colors.textPrimary,
                     )
                     Text(
-                        text = "${script.argumentsPerSide} arguments each, every one sourced. About 2 minutes.",
+                        text = script.subtitle,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         color = colors.textSecondary,
@@ -392,7 +393,8 @@ internal fun HearBothSidesCard(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            text = "One beaver argues for ${script.billBadge}, the other against. Tap Check the source under any point to see the clause or the person behind it.",
+                            text = "One beaver argues for ${script.billBadge}, the other against." +
+                                if (script.isLiveDeepDive) " Tap Check the source under any point to see the clause or the person behind it." else "",
                             fontSize = 13.sp,
                             lineHeight = 19.sp,
                             color = colors.textSecondary,
@@ -455,7 +457,7 @@ internal fun HearBothSidesCard(
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 Text(
-                                    text = "${if (isFor) "For" else "Against"} · ${turn.topic}",
+                                    text = listOf(if (isFor) "For" else "Against", turn.topic).filter { it.isNotBlank() }.joinToString(" · "),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = headingColor,
@@ -722,43 +724,45 @@ internal fun HearBothSidesCard(
 
                         // Inline Decision Prompt
                         Text(
-                            text = "Now you've heard both sides: should ${script.billBadge} become law?",
+                            text = closedNote?.let { "$it. Voting is closed." } ?: "Now you've heard both sides: should ${script.billBadge} become law?",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.textPrimary,
                         )
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            RecapVotePill(
-                                label = "Yes",
-                                icon = Icons.Default.ThumbUp,
-                                tint = EmeraldSolid,
-                                selected = currentVote == VoteChoice.YES,
-                                enabled = !isVoting,
-                                onClick = { onVote(VoteChoice.YES) },
-                                modifier = Modifier.weight(1f),
-                            )
-                            RecapVotePill(
-                                label = "No",
-                                icon = Icons.Default.ThumbDown,
-                                tint = CrimsonSolid,
-                                selected = currentVote == VoteChoice.NO,
-                                enabled = !isVoting,
-                                onClick = { onVote(VoteChoice.NO) },
-                                modifier = Modifier.weight(1f),
-                            )
-                            RecapVotePill(
-                                label = "Abstain",
-                                icon = null,
-                                tint = GoldSolid,
-                                selected = currentVote == VoteChoice.ABSTAIN,
-                                enabled = !isVoting,
-                                onClick = { onVote(VoteChoice.ABSTAIN) },
-                                modifier = Modifier.weight(1f),
-                            )
+                        if (closedNote == null) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                RecapVotePill(
+                                    label = "Yes",
+                                    icon = Icons.Default.ThumbUp,
+                                    tint = EmeraldSolid,
+                                    selected = currentVote == VoteChoice.YES,
+                                    enabled = !isVoting,
+                                    onClick = { onVote(VoteChoice.YES) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                RecapVotePill(
+                                    label = "No",
+                                    icon = Icons.Default.ThumbDown,
+                                    tint = CrimsonSolid,
+                                    selected = currentVote == VoteChoice.NO,
+                                    enabled = !isVoting,
+                                    onClick = { onVote(VoteChoice.NO) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                RecapVotePill(
+                                    label = "Abstain",
+                                    icon = null,
+                                    tint = GoldSolid,
+                                    selected = currentVote == VoteChoice.ABSTAIN,
+                                    enabled = !isVoting,
+                                    onClick = { onVote(VoteChoice.ABSTAIN) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
                         }
 
                         // Footer Links: Or read the details first | Replay

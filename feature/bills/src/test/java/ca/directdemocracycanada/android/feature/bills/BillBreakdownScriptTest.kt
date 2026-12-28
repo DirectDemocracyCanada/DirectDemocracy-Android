@@ -7,12 +7,11 @@ import ca.directdemocracycanada.android.core.model.BillDeepDiveSource
 import ca.directdemocracycanada.android.core.model.BillDeepDiveTurn
 import ca.directdemocracycanada.android.core.model.BillDetailAnalysis
 import ca.directdemocracycanada.android.core.model.BillDetailPayload
-import ca.directdemocracycanada.android.core.model.BillDetailProgress
 import ca.directdemocracycanada.android.core.model.BillDetailSponsor
-import ca.directdemocracycanada.android.core.model.BillDetailStage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -65,9 +64,10 @@ class BillBreakdownScriptTest {
             ),
         )
 
-        val script = BillBreakdownScriptFactory.from(detail, deepDive)
+        val script = BillBreakdownScriptFactory.from(detail, deepDive)!!
 
         assertTrue(script.isLiveDeepDive)
+        assertEquals("1 argument each, every one sourced. About 2 minutes.", script.subtitle)
         assertEquals("C-22", script.billBadge)
         assertEquals(2, script.turns.size)
         assertEquals(1, script.argumentsPerSide)
@@ -78,51 +78,52 @@ class BillBreakdownScriptTest {
         assertEquals("A", script.quickCheck!!.correctOption)
     }
 
-    @Test
-    fun genericProvincialBillFallsBackCleanlyWithoutDeepDive() {
-        val detail = BillDetailPayload(
+    private fun unresearched(pros: List<String>, cons: List<String>) = BillBreakdownScriptFactory.from(
+        BillDetailPayload(
             externalBillId = "ON-158",
             parliamentSession = "44-1",
             title = "Strengthening Sovereignty and Affordability Act, 2026",
-            analysis = BillDetailAnalysis(
-                summary = "Rules electricity costs for data centres.",
-                pros = listOf(
-                    "Makes large data centres pay their fair share of electricity costs.",
-                    "Improves safety rules for mining waste facilities.",
-                ),
-                cons = listOf(
-                    "Could increase setup costs for new technology companies in Ontario.",
-                    "Adds heavier reporting rules for mining operators.",
-                ),
-            ),
-            progress = BillDetailProgress(
-                stages = listOf(
-                    BillDetailStage("First Reading", true),
-                    BillDetailStage("Second Reading", false),
-                ),
-            ),
-        )
+            sponsor = BillDetailSponsor(name = "Stephen Lecce"),
+            analysis = BillDetailAnalysis(summary = "Rules electricity costs for data centres.", pros = pros, cons = cons),
+        ),
+        deepDive = null,
+    )
 
-        val script = BillBreakdownScriptFactory.from(detail, deepDive = null)
+    @Test
+    fun billWithoutResearchDebatesItsOwnProsAndConsEqually() {
+        val script = unresearched(pros = listOf("Fair costs.", " ", "Safer mines.", "Third."), cons = listOf("Higher setup costs.", "More reports."))!!
 
         assertFalse(script.isLiveDeepDive)
-        assertTrue(script.turns.any { it.side == BreakdownSide.FOR })
-        assertTrue(script.turns.any { it.side == BreakdownSide.AGAINST })
-        assertNotNull(script.quickCheck)
-        assertTrue(script.forRecapPoints.isNotEmpty())
-        assertTrue(script.againstRecapPoints.isNotEmpty())
+        assertEquals(listOf("Fair costs.", "Higher setup costs.", "Safer mines.", "More reports."), script.turns.map { it.speech })
+        assertEquals(
+            listOf(BreakdownSide.FOR, BreakdownSide.AGAINST, BreakdownSide.FOR, BreakdownSide.AGAINST),
+            script.turns.map { it.side },
+        )
+        assertEquals(listOf("Fair costs.", "Safer mines."), script.forRecapPoints)
+        assertEquals(listOf("Higher setup costs.", "More reports."), script.againstRecapPoints)
     }
 
     @Test
-    fun billWithoutProsOrConsStillBuildsGracefulScript() {
-        val detail = BillDetailPayload(
-            externalBillId = "C-999",
-            title = "Placeholder Bill",
-        )
+    fun billWithoutResearchClaimsNoSourcesAndAsksNoFillerQuestion() {
+        val script = unresearched(pros = listOf("Fair costs."), cons = listOf("Higher setup costs."))!!
 
-        val script = BillBreakdownScriptFactory.from(detail, deepDive = null)
+        assertTrue(script.turns.all { it.citations.isEmpty() })
+        assertNull(script.quickCheck)
+        assertEquals("1 argument each. AI-written common arguments, not quotes.", script.subtitle)
+    }
 
-        assertEquals(2, script.turns.size)
-        assertNotNull(script.quickCheck)
+    @Test
+    fun noDebateIsInventedWhenOneSideIsEmpty() {
+        assertNull(unresearched(pros = listOf("Fair costs."), cons = emptyList()))
+        assertNull(unresearched(pros = emptyList(), cons = listOf("Higher setup costs.")))
+    }
+
+    @Test
+    fun votingClosesOnlyOnABillWhoseSessionEnded() {
+        val dead = BillDetailPayload(billStatus = "INACTIVE", statusNote = "Died when the election was called")
+        assertEquals("Died when the election was called", dead.closedNote)
+        assertEquals("Died when the session ended", dead.copy(statusNote = null).closedNote)
+        assertNull(BillDetailPayload(billStatus = "ACTIVE").closedNote)
+        assertNull(BillDetailPayload().closedNote)
     }
 }

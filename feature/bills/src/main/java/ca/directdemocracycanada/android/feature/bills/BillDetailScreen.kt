@@ -170,6 +170,7 @@ fun BillDetailScreen(
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        val closedNote = detail.closedNote
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -177,6 +178,7 @@ fun BillDetailScreen(
                         ) {
                             Text(
                                 text = state.userChoice?.let { "Your vote: ${it.displayLabel}" }
+                                    ?: closedNote?.let { "$it. Voting is closed." }
                                     ?: "Should ${BillJurisdiction.billLabel(detail.billNumber)} become law?",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
@@ -184,7 +186,7 @@ fun BillDetailScreen(
                             )
                             if (state.userChoice != null) {
                                 Text(
-                                    text = "Tap to change",
+                                    text = if (closedNote == null) "Tap to change" else "Voting is closed",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colors.brandPurple,
@@ -199,7 +201,7 @@ fun BillDetailScreen(
                                 fontWeight = FontWeight.SemiBold,
                             )
                         }
-                        DDVoteActionBar(
+                        if (closedNote == null) DDVoteActionBar(
                             selectedChoice = state.userChoice?.apiValue,
                             isSubmitting = state.isVoting,
                             onVote = { choice -> viewModel.castVote(choice, onRequireSignIn) },
@@ -428,6 +430,7 @@ fun BillDetailScreen(
                         item(key = "debate") {
                             HearBothSidesCard(
                                 script = breakdownScript,
+                                closedNote = state.detail?.closedNote,
                                 currentVote = state.userChoice,
                                 isVoting = state.isVoting,
                                 onVote = { choice -> viewModel.castVote(choice.apiValue, onRequireSignIn) },
