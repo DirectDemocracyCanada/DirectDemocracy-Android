@@ -2,7 +2,7 @@ package ca.directdemocracycanada.android.core.model
 
 /**
  * Direct Kotlin port of iOS BillJurisdiction.swift & CanadianProvince mapping.
- * Federal + 7 synced provincial legislatures.
+ * Federal plus every provincial and territorial legislature the API serves.
  */
 enum class BillJurisdiction(
     val apiCode: String?,
@@ -103,9 +103,41 @@ enum class BillJurisdiction(
         affectsLine = "Affects people in New Brunswick",
         officialSourceName = "legnb.ca — Legislative Assembly of New Brunswick",
         tintHex = 0xFF00C7BE,
+    ),
+    NOVA_SCOTIA(
+        apiCode = "ns",
+        label = "Nova Scotia",
+        fullName = "Nova Scotia",
+        placeName = "Nova Scotia",
+        houseName = "Halifax",
+        affectsLine = "Affects people in Nova Scotia",
+        officialSourceName = "nslegislature.ca — Nova Scotia House of Assembly",
+        tintHex = 0xFFAF52DE,
+    ),
+    NORTHWEST_TERRITORIES(
+        apiCode = "nt",
+        label = "N.W.T.",
+        fullName = "Northwest Territories",
+        placeName = "Northwest Territories",
+        houseName = "Yellowknife",
+        affectsLine = "Affects people in the Northwest Territories",
+        officialSourceName = "ntlegislativeassembly.ca — Legislative Assembly of the Northwest Territories",
+        tintHex = 0xFFC27803,
+    ),
+    NUNAVUT(
+        apiCode = "nu",
+        label = "Nunavut",
+        fullName = "Nunavut",
+        placeName = "Nunavut",
+        houseName = "Iqaluit",
+        affectsLine = "Affects people in Nunavut",
+        officialSourceName = "assembly.nu.ca — Legislative Assembly of Nunavut",
+        tintHex = 0xFF0891B2,
     );
 
     val bandTitle: String get() = label.uppercase()
+
+    val isTerritory: Boolean get() = this == NORTHWEST_TERRITORIES || this == NUNAVUT
 
     fun isVisitor(province: String?, postalCode: String?): Boolean =
         this != FEDERAL && provinceLegislature(province, postalCode) != this
@@ -114,6 +146,9 @@ enum class BillJurisdiction(
         fun of(billNumber: String?): BillJurisdiction {
             val n = billNumber?.trim().orEmpty()
             return when {
+                n.startsWith("NU Bill ", ignoreCase = true) -> NUNAVUT
+                n.startsWith("NT Bill ", ignoreCase = true) -> NORTHWEST_TERRITORIES
+                n.startsWith("NS Bill ", ignoreCase = true) -> NOVA_SCOTIA
                 n.startsWith("NB Bill ", ignoreCase = true) -> NEW_BRUNSWICK
                 n.startsWith("QC Bill ", ignoreCase = true) -> QUEBEC
                 n.startsWith("NL Bill ", ignoreCase = true) -> NEWFOUNDLAND_AND_LABRADOR
@@ -129,16 +164,7 @@ enum class BillJurisdiction(
 
         fun billLabel(number: String): String {
             val n = number.trim()
-            val alreadyPrefixed = n.startsWith("Bill ", ignoreCase = true) ||
-                n.startsWith("BC Bill ", ignoreCase = true) ||
-                n.startsWith("AB Bill ", ignoreCase = true) ||
-                n.startsWith("MB Bill ", ignoreCase = true) ||
-                n.startsWith("SK Bill ", ignoreCase = true) ||
-                n.startsWith("NL Bill ", ignoreCase = true) ||
-                n.startsWith("QC Bill ", ignoreCase = true) ||
-                n.startsWith("NB Bill ", ignoreCase = true) ||
-                n.startsWith("ON Bill ", ignoreCase = true)
-            return if (alreadyPrefixed) n else "Bill $n"
+            return if (of(n) == FEDERAL) "Bill $n" else n
         }
 
         fun provinceLegislature(province: String?, postalCode: String?): BillJurisdiction? {
@@ -152,6 +178,9 @@ enum class BillJurisdiction(
                 p == "nl" || p.contains("newfoundland") -> return NEWFOUNDLAND_AND_LABRADOR
                 p == "qc" || p.contains("quebec") || p.contains("québec") -> return QUEBEC
                 p == "nb" || p.contains("new brunswick") -> return NEW_BRUNSWICK
+                p == "ns" || p.contains("nova scotia") -> return NOVA_SCOTIA
+                p == "nt" || p.contains("northwest territories") -> return NORTHWEST_TERRITORIES
+                p == "nu" || p.contains("nunavut") -> return NUNAVUT
             }
             val firstChar = postalCode?.trim()?.uppercase()?.firstOrNull() ?: return null
             return when (firstChar) {
@@ -163,6 +192,8 @@ enum class BillJurisdiction(
                 'A' -> NEWFOUNDLAND_AND_LABRADOR
                 'G', 'H', 'J' -> QUEBEC
                 'E' -> NEW_BRUNSWICK
+                'B' -> NOVA_SCOTIA
+                // X covers both the Northwest Territories and Nunavut, so it can't pick one.
                 else -> null
             }
         }

@@ -85,7 +85,7 @@ object BillBreakdownScriptFactory {
             } else {
                 currentStageName
             }
-        val sponsorLine = detail.sponsor?.name?.takeIf { it.isNotBlank() }?.let { name ->
+        val sponsorLine = detail.sponsor?.knownName?.let { name ->
             val meta = listOfNotNull(detail.sponsor?.role, detail.sponsor?.party)
                 .filter { it.isNotBlank() }
                 .joinToString(" · ")
