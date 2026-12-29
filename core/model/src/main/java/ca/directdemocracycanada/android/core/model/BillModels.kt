@@ -91,7 +91,11 @@ data class BillDetailSponsor(
     val role: String? = null,
     val party: String? = null,
     val photoUrl: String? = null,
-)
+) {
+    /** The API says "Unknown Sponsor" when a legislature names none. */
+    val knownName: String?
+        get() = name?.trim()?.takeIf { it.isNotEmpty() && !it.equals("Unknown Sponsor", ignoreCase = true) }
+}
 
 @Serializable
 data class BillDetailStage(

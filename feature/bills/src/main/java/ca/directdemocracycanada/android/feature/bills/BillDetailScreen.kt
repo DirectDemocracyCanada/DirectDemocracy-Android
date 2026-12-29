@@ -344,7 +344,7 @@ fun BillDetailScreen(
                                     color = colors.streakOrange.copy(alpha = 0.14f),
                                 ) {
                                     Text(
-                                        text = "You're viewing ${jurisdiction.fullName} from outside this province. You can still vote — it's tracked separately from local resident totals.",
+                                        text = "You're viewing ${jurisdiction.fullName} from outside this ${if (jurisdiction.isTerritory) "territory" else "province"}. You can still vote — it's tracked separately from local resident totals.",
                                         fontSize = 12.sp,
                                         lineHeight = 17.sp,
                                         color = colors.textPrimary,
@@ -560,7 +560,7 @@ fun BillDetailScreen(
                         val voted = state.userChoice != null
                         val stats = detail.statistics
                         val hasSourceUrl = !detail.legisinfoUrl.isNullOrBlank()
-                        val sponsorName = detail.sponsor?.name?.takeIf { it.isNotBlank() }
+                        val sponsorName = detail.sponsor?.knownName
                         val sponsorMeta = listOfNotNull(detail.sponsor?.role, detail.sponsor?.party)
                             .filter { it.isNotBlank() }
                             .joinToString(" · ")
