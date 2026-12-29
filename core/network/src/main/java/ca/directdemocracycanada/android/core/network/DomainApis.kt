@@ -82,6 +82,9 @@ import ca.directdemocracycanada.android.core.model.NotificationPrefsData
 import ca.directdemocracycanada.android.core.model.UpdateNotificationPrefsBody
 import ca.directdemocracycanada.android.core.model.UpdateProfileBody
 import ca.directdemocracycanada.android.core.model.UpdateTimezoneBody
+import ca.directdemocracycanada.android.core.model.DebateXpBody
+import ca.directdemocracycanada.android.core.model.DebateXpResult
+import ca.directdemocracycanada.android.core.model.XpSummary
 import ca.directdemocracycanada.android.core.model.UserStats
 import ca.directdemocracycanada.android.core.model.UserVoteRecord
 import kotlinx.serialization.Serializable
@@ -227,6 +230,12 @@ interface UserCivicApi {
 
     @GET("user/me/daily-action")
     suspend fun fetchDailyAction(): ApiResponse<DailyActionEnvelopeData>
+
+    @GET("user/me/xp")
+    suspend fun fetchXp(): ApiResponse<XpSummary>
+
+    @POST("user/me/xp/debate")
+    suspend fun sendDebateXp(@Body body: DebateXpBody): ApiResponse<DebateXpResult>
 
     @GET("user/stats")
     suspend fun fetchUserStats(): ApiResponse<UserStats>

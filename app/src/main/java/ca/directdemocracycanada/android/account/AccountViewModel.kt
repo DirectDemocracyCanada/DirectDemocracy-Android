@@ -16,6 +16,7 @@ import ca.directdemocracycanada.android.core.model.PostalCodeDistrictLookup
 import ca.directdemocracycanada.android.core.model.UpdateProfileBody
 import ca.directdemocracycanada.android.core.model.UserStats
 import ca.directdemocracycanada.android.core.model.UserVoteRecord
+import ca.directdemocracycanada.android.core.model.XpSummary
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,6 +31,7 @@ import javax.inject.Inject
 data class AccountUiState(
     val user: ApiUser? = null,
     val stats: UserStats? = null,
+    val xp: XpSummary? = null,
     val voteRecords: List<UserVoteRecord> = emptyList(),
     val isLoading: Boolean = false,
     val emailAlerts: Boolean = true,
@@ -86,6 +88,9 @@ class AccountViewModel @Inject constructor(
             userCivicRepository.fetchUserStats()
                 .onSuccess { stats -> _uiState.update { it.copy(isLoading = false, stats = stats) } }
                 .onFailure { _uiState.update { it.copy(isLoading = false) } }
+        }
+        viewModelScope.launch {
+            userCivicRepository.fetchXp().onSuccess { xp -> _uiState.update { it.copy(xp = xp ?: it.xp) } }
         }
         viewModelScope.launch {
             userCivicRepository.fetchEmailAlertsEnabled()

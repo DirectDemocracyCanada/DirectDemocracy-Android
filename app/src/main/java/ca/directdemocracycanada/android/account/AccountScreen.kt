@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
@@ -36,6 +37,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -74,6 +76,7 @@ import ca.directdemocracycanada.android.core.designsystem.DDProfileAvatarStyle
 import ca.directdemocracycanada.android.core.designsystem.DDProfileBeaverAvatar
 import ca.directdemocracycanada.android.core.designsystem.DDSecondaryButton
 import ca.directdemocracycanada.android.core.designsystem.DDTheme
+import ca.directdemocracycanada.android.core.model.XpSummary
 
 private enum class AccountTab(val label: String) {
     PROGRESS("Progress"),
@@ -290,9 +293,11 @@ fun AccountScreen(
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             AccountStatTile("VOTES", "${state.stats?.votesCast ?: state.voteRecords.size}", Modifier.weight(1f))
                             AccountStatTile("STREAK", "${state.stats?.streak?.currentStreak ?: 0}d", Modifier.weight(1f))
-                            AccountStatTile("CREDITS", "${state.stats?.streak?.civicCredits ?: 0}", Modifier.weight(1f))
+                            AccountStatTile("XP", "${state.stats?.streak?.civicCredits ?: 0}", Modifier.weight(1f))
                         }
                     }
+
+                    state.xp?.let { xp -> item { XpCard(xp) } }
 
                     // Winding Personalization Path CTA
                     item {
@@ -648,6 +653,58 @@ private fun AccountStatTile(label: String, value: String, modifier: Modifier = M
     DDCard(modifier = modifier, contentPadding = PaddingValues(14.dp), elevation = 0.dp) {
         Text(label, style = DDTheme.typography.statLabel, color = colors.textSecondary)
         Text(value, style = DDTheme.typography.statValue, color = colors.textPrimary)
+    }
+}
+
+/** Total XP, level and what earned it. Same data as the website and iPhone. */
+@Composable
+private fun XpCard(xp: XpSummary) {
+    val colors = DDTheme.colors
+    val caption = DDTheme.typography.caption
+    DDCard(cornerRadius = 18.dp) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Bolt, contentDescription = null, tint = colors.brandPurple, modifier = Modifier.size(16.dp))
+                        Text("YOUR XP", style = DDTheme.typography.statLabel, color = colors.textSecondary)
+                    }
+                    Text("%,d".format(xp.total), style = DDTheme.typography.displayTitle, color = colors.textPrimary)
+                }
+                DDPillBadge("Level ${xp.level}", colors.brandPurple.copy(alpha = 0.16f), colors.brandPurple)
+            }
+            LinearProgressIndicator(
+                progress = { xp.levelProgress },
+                modifier = Modifier.fillMaxWidth(),
+                color = colors.brandPurple,
+                trackColor = colors.secondaryBackground,
+            )
+            Text(
+                "%,d XP to level %d · +%,d in the last 7 days".format(xp.nextLevelAt - xp.total, xp.level + 1, xp.last7Days),
+                style = caption,
+                color = colors.textSecondary,
+            )
+            HorizontalDivider(color = colors.borderSubtle)
+            if (xp.recent.isEmpty()) {
+                Text(
+                    "Vote on a bill, answer a poll or hear both sides of a bill to earn XP.",
+                    style = DDTheme.typography.bodySecondary,
+                    color = colors.textSecondary,
+                )
+            }
+            xp.recent.take(5).forEach { entry ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(entry.label, style = DDTheme.typography.bodySecondary, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                        entry.detail?.let {
+                            Text(it, style = caption, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    Text("+${entry.amount}", style = DDTheme.typography.bodySecondary, fontWeight = FontWeight.Bold, color = colors.brandPurple)
+                }
+            }
+            Text("XP never changes how much your vote counts.", style = caption, color = colors.textSecondary)
+        }
     }
 }
 

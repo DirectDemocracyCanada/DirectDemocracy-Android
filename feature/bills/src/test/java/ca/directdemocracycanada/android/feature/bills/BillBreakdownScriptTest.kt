@@ -126,4 +126,11 @@ class BillBreakdownScriptTest {
         assertNull(BillDetailPayload(billStatus = "ACTIVE").closedNote)
         assertNull(BillDetailPayload().closedNote)
     }
+
+    @Test
+    fun debateXpMatchesTheWebsiteAndIphone() {
+        assertEquals(85, debateXp(points = 6, sources = 2, answeredRight = true))
+        assertEquals(65, debateXp(points = 6, sources = 0, answeredRight = false))
+        assertEquals(20, debateXp(points = 2, sources = 0, answeredRight = null))
+    }
 }

@@ -8,6 +8,7 @@ import ca.directdemocracycanada.android.core.data.AuthRepository
 import ca.directdemocracycanada.android.core.data.AuthSessionState
 import ca.directdemocracycanada.android.core.data.BillsRepository
 import ca.directdemocracycanada.android.core.data.CivicVoteStore
+import ca.directdemocracycanada.android.core.data.UserCivicRepository
 import ca.directdemocracycanada.android.core.datastore.SessionMetadataStore
 import ca.directdemocracycanada.android.core.model.AfterVoteSummary
 import ca.directdemocracycanada.android.core.model.ApiBill
@@ -226,12 +227,15 @@ data class BillDetailUiState(
     val isLoading: Boolean = true,
     val isVoting: Boolean = false,
     val voteJustRecorded: Boolean = false,
+    /** What the server added for hearing both sides; null until it answers. */
+    val debateXpAwarded: Int? = null,
     val errorMessage: String? = null,
 )
 
 @HiltViewModel
 class BillDetailViewModel @Inject constructor(
     private val billsRepository: BillsRepository,
+    private val userCivicRepository: UserCivicRepository,
     private val authRepository: AuthRepository,
     private val voteStore: CivicVoteStore,
     private val metadataStore: SessionMetadataStore,
@@ -242,6 +246,30 @@ class BillDetailViewModel @Inject constructor(
     val uiState: StateFlow<BillDetailUiState> = _uiState.asStateFlow()
 
     private var loadedKey: String? = null
+    private var unsentDebateXp: Int? = null
+
+    init {
+        // A guest who signs in from the bill keeps the XP they just earned.
+        viewModelScope.launch {
+            authRepository.sessionState.collect { if (it is AuthSessionState.Authenticated) sendDebateXp() }
+        }
+    }
+
+    fun recordDebateXp(xp: Int) {
+        unsentDebateXp = xp
+        sendDebateXp()
+    }
+
+    private fun sendDebateXp() {
+        val xp = unsentDebateXp?.takeIf { it > 0 } ?: return
+        val billId = _uiState.value.detail?.let { it.uuid ?: it.id } ?: return
+        if (!authRepository.isAuthenticated) return
+        unsentDebateXp = null
+        viewModelScope.launch {
+            userCivicRepository.sendDebateXp(billId, xp)
+                .onSuccess { awarded -> _uiState.update { it.copy(debateXpAwarded = awarded) } }
+        }
+    }
 
     fun load(
         externalBillId: String,

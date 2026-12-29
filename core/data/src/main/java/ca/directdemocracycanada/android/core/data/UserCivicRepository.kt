@@ -13,6 +13,8 @@ import ca.directdemocracycanada.android.core.model.UpdateInterestsBody
 import ca.directdemocracycanada.android.core.model.UpdateNotificationPrefsBody
 import ca.directdemocracycanada.android.core.model.UpdateProfileBody
 import ca.directdemocracycanada.android.core.model.UserStats
+import ca.directdemocracycanada.android.core.model.DebateXpBody
+import ca.directdemocracycanada.android.core.model.XpSummary
 import ca.directdemocracycanada.android.core.network.ApiErrorMapper
 import ca.directdemocracycanada.android.core.network.AuthApi
 import ca.directdemocracycanada.android.core.network.UserCivicApi
@@ -31,6 +33,15 @@ class UserCivicRepository @Inject constructor(
 ) {
     suspend fun fetchUserStats(): Result<UserStats?> = runApiCatching {
         userCivicApi.fetchUserStats().data
+    }
+
+    suspend fun fetchXp(): Result<XpSummary?> = runApiCatching {
+        userCivicApi.fetchXp().data
+    }
+
+    /** Returns what the server added: 0 when this score was already beaten. */
+    suspend fun sendDebateXp(billId: String, xp: Int): Result<Int> = runApiCatching {
+        userCivicApi.sendDebateXp(DebateXpBody(billId, xp)).data?.awarded ?: 0
     }
 
     suspend fun fetchNotifications(): Result<List<ApiNotification>> = runApiCatching {

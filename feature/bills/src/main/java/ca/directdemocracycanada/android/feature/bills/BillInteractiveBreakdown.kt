@@ -214,6 +214,8 @@ internal fun HearBothSidesCard(
     isVoting: Boolean,
     onVote: (VoteChoice) -> Unit,
     onScrollToChanges: () -> Unit,
+    onFinish: (xp: Int) -> Unit,
+    xpAwarded: Int?,
     modifier: Modifier = Modifier,
 ) {
     val colors = DDTheme.colors
@@ -223,6 +225,22 @@ internal fun HearBothSidesCard(
     var pointIndex by remember(script.billBadge, script.isLiveDeepDive) { mutableIntStateOf(0) }
     var sourcesExpanded by remember(script.billBadge, script.isLiveDeepDive) { mutableStateOf(false) }
     var quizSelection by remember(script.billBadge, script.isLiveDeepDive) { mutableStateOf<String?>(null) }
+
+    // What earned XP. Replaying never counts a point twice, and only the first
+    // answer to the question counts.
+    val pointsRead = remember(script.billBadge, script.isLiveDeepDive) { mutableSetOf<Int>() }
+    val sourcesOpened = remember(script.billBadge, script.isLiveDeepDive) { mutableSetOf<Int>() }
+    var firstAnswer by remember(script.billBadge, script.isLiveDeepDive) { mutableStateOf<String?>(null) }
+
+    fun answer(option: String) {
+        if (firstAnswer == null) firstAnswer = option
+        quizSelection = option
+    }
+
+    fun finish() {
+        stage = DebateStage.RECAP
+        onFinish(debateXp(pointsRead.size, sourcesOpened.size, firstAnswer?.let { it == script.quickCheck?.correctOption }))
+    }
 
     val totalTurns = script.turns.size
     val hasQuickCheck = script.quickCheck != null
@@ -475,7 +493,10 @@ internal fun HearBothSidesCard(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(10.dp))
-                                            .clickable { sourcesExpanded = !sourcesExpanded }
+                                            .clickable {
+                                                sourcesOpened += pointIndex
+                                                sourcesExpanded = !sourcesExpanded
+                                            }
                                             .padding(vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -551,12 +572,13 @@ internal fun HearBothSidesCard(
                             Surface(
                                 onClick = {
                                     sourcesExpanded = false
+                                    pointsRead += pointIndex
                                     if (!isLastTurn) {
                                         pointIndex++
                                     } else if (hasQuickCheck) {
                                         stage = DebateStage.QUICK_CHECK
                                     } else {
-                                        stage = DebateStage.RECAP
+                                        finish()
                                     }
                                 },
                                 shape = RoundedCornerShape(12.dp),
@@ -600,14 +622,14 @@ internal fun HearBothSidesCard(
                                 label = qc.optionA,
                                 selectedKey = quizSelection,
                                 correctKey = qc.correctOption,
-                                onSelect = { quizSelection = "A" },
+                                onSelect = { answer("A") },
                             )
                             InlineQuizOption(
                                 key = "B",
                                 label = qc.optionB,
                                 selectedKey = quizSelection,
                                 correctKey = qc.correctOption,
-                                onSelect = { quizSelection = "B" },
+                                onSelect = { answer("B") },
                             )
 
                             if (answered) {
@@ -674,7 +696,7 @@ internal fun HearBothSidesCard(
                                 }
 
                                 Surface(
-                                    onClick = { stage = DebateStage.RECAP },
+                                    onClick = { finish() },
                                     enabled = answered,
                                     shape = RoundedCornerShape(12.dp),
                                     color = if (answered) colors.brandPurple else colors.secondaryBackground,
@@ -705,6 +727,14 @@ internal fun HearBothSidesCard(
 
                 DebateStage.RECAP -> {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (xpAwarded != null && xpAwarded > 0) {
+                            Text(
+                                text = "+$xpAwarded XP for hearing both sides",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.brandPurple,
+                            )
+                        }
                         // The case for
                         RecapCaseBox(
                             title = "The case for",

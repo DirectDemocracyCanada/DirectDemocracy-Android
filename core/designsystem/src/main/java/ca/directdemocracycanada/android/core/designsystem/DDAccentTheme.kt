@@ -65,7 +65,7 @@ enum class DDProfileAvatarStyle(
     GOLD(
         storageKey = "gold",
         displayName = "Gold",
-        unlockHint = "Reach a 7-day streak or 50 credits",
+        unlockHint = "Reach a 7-day streak or 50 XP",
         lightBase = Color(0xFFB8860B),
         lightDeep = Color(0xFF8B6914),
         lightDarkest = Color(0xFF6E5310),
