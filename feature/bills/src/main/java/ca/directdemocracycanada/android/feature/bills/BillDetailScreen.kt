@@ -434,6 +434,8 @@ fun BillDetailScreen(
                                 currentVote = state.userChoice,
                                 isVoting = state.isVoting,
                                 onVote = { choice -> viewModel.castVote(choice.apiValue, onRequireSignIn) },
+                                onFinish = viewModel::recordDebateXp,
+                                xpAwarded = state.debateXpAwarded,
                                 onScrollToChanges = {
                                     val target = if (changesIdx >= 0) changesIdx else forYouIdx
                                     coroutineScope.launch { listState.animateScrollToItem(target) }

@@ -542,7 +542,7 @@ fun HomeScreen(
                         contentColor = colors.brandPurple,
                     )
                     DDPillBadge(
-                        text = "+${celebration.rewardPoints} credits",
+                        text = "+${celebration.rewardPoints} XP",
                         backgroundColor = colors.green.copy(alpha = 0.14f),
                         contentColor = colors.green,
                     )

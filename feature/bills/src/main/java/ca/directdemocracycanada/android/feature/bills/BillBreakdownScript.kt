@@ -195,3 +195,15 @@ object BillBreakdownScriptFactory {
         return if (sentence.length <= 125) sentence else sentence.take(122).trimEnd() + "…"
     }
 }
+
+/**
+ * XP for hearing both sides of a bill. Same numbers as the website and iPhone;
+ * the server keeps the best score per bill and caps it.
+ * [answeredRight] is null when there was no question.
+ */
+internal fun debateXp(points: Int, sources: Int, answeredRight: Boolean?): Int =
+    points * 10 + sources * 5 + when (answeredRight) {
+        null -> 0
+        true -> 15
+        false -> 5
+    }

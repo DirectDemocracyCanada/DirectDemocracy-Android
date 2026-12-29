@@ -14,6 +14,33 @@ data class StreakPayload(
     val hoursUntilReset: Double? = null,
 )
 
+/** `GET /user/me/xp`: the same total, level and history the website shows. */
+@Serializable
+data class XpSummary(
+    val total: Int = 0,
+    val level: Int = 1,
+    val levelStart: Int = 0,
+    val nextLevelAt: Int = 100,
+    val last7Days: Int = 0,
+    val recent: List<XpEntry> = emptyList(),
+) {
+    val levelProgress: Float get() = (total - levelStart).toFloat() / (nextLevelAt - levelStart).coerceAtLeast(1)
+}
+
+@Serializable
+data class XpEntry(
+    val id: String = "",
+    val amount: Int = 0,
+    val label: String = "",
+    val detail: String? = null,
+)
+
+@Serializable
+data class DebateXpBody(val billId: String, val xp: Int)
+
+@Serializable
+data class DebateXpResult(val awarded: Int = 0, val total: Int = 0)
+
 @Serializable
 data class DailyActionPayload(
     val type: String = "",
